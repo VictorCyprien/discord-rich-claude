@@ -217,12 +217,15 @@ pub(crate) fn valider(brut: &toml::Table, home: Option<&OsStr>) -> Result<Config
 /// Longueur maximale d'une URL d'image, en caractères.
 pub const URL_MAX: usize = 256;
 
-/// `https://` suivi d'un hôte non vide, au plus `URL_MAX` caractères, ASCII
-/// imprimable sans espace : rien d'autre ne part à Discord.
+/// `https://` suivi d'une lettre ou d'un chiffre, sans `@` avant le premier
+/// `/`, `?` ou `#` (pas d'identifiant dans une adresse publique), au plus
+/// `URL_MAX` caractères, ASCII imprimable sans espace : rien d'autre ne part à
+/// Discord.
 pub fn url_valide(url: &str) -> bool {
-    url.strip_prefix("https://")
-        .is_some_and(|reste| !reste.is_empty() && !reste.starts_with('/'))
-        && url.chars().count() <= URL_MAX
+    url.strip_prefix("https://").is_some_and(|reste| {
+        let autorite = reste.split(['/', '?', '#']).next().unwrap_or_default();
+        reste.starts_with(|c: char| c.is_ascii_alphanumeric()) && !autorite.contains('@')
+    }) && url.chars().count() <= URL_MAX
         && url.chars().all(|c| ('!'..='~').contains(&c))
 }
 
@@ -1058,6 +1061,14 @@ mod tests {
         let longue = |n: usize| format!("https://{}", "a".repeat(n - "https://".len()));
         assert!(url_valide("https://a"));
         assert!(url_valide(&longue(256)));
+        for acceptee in [
+            "https://1a.exemple.org/x.gif",
+            "https://a.b:8080/c.gif",
+            "https://a.b/c@d.gif",
+            "https://a.b/c?d=e@f",
+        ] {
+            assert!(url_valide(acceptee), "{acceptee:?}");
+        }
         for refusee in [
             "",
             "https://",
@@ -1068,6 +1079,15 @@ mod tests {
             "https://a.b/c d.gif",
             "https://a.b/é.gif",
             "https://a.b/c\n",
+            "https://?x",
+            "https://#x",
+            "https://:80/a.gif",
+            "https://@",
+            "https://a@",
+            "https://nom:motdepasse@hote/a.gif",
+            "https://nom@hote",
+            "https://.a.b/c.gif",
+            "https://-a.b/c.gif",
         ] {
             assert!(!url_valide(refusee), "{refusee:?}");
         }
