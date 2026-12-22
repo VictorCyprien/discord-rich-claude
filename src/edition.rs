@@ -1,12 +1,14 @@
-//! Enchaînement d'une édition de la liste blanche depuis le menu : lecture,
-//! dialogues, opération sur une copie relue, écriture. Voir la spec, 15.2.
+//! Enchaînement d'une édition depuis le menu (liste blanche, personnages) :
+//! lecture, dialogues, opération sur une copie relue, écriture. Voir la spec,
+//! 15.2 et 16.6.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use crate::config::url_valide;
 use crate::dialogues::{
-    INVITE_AJOUT, INVITE_CHANGEMENT, Lanceur, alerter, choisir_dossier, confirmer_retrait,
-    demander_nom,
+    INVITE_AJOUT, INVITE_CHANGEMENT, Lanceur, QUESTION_ADRESSE, QUESTION_NOM_PERSONNAGE, alerter,
+    choisir_dossier, confirmer_retrait, demander_nom, demander_texte,
 };
 use crate::projets::{ConfigEditable, ErreurEdition, nom_dossier};
 
@@ -17,7 +19,14 @@ pub enum Action {
     Renommer(String),
     ChangerDossier(String),
     Retirer(String),
+    /// `None` : aucun personnage.
+    ChoisirPersonnage(Option<String>),
+    AjouterPersonnage,
 }
+
+/// Alerte d'une config invalide pour les actions de personnage.
+pub const CONFIG_INVALIDE_PERSONNAGE: &str =
+    "config.toml est invalide : corrige-la avant de changer de personnage.";
 
 /// Ce que les dialogues ont décidé, à appliquer sur la config relue.
 enum Decision<'a> {
@@ -25,15 +34,25 @@ enum Decision<'a> {
     Renommer(&'a str, String),
     ChangerDossier(&'a str, PathBuf),
     Retirer(&'a str),
+    ChoisirPersonnage(Option<&'a str>),
+    AjouterPersonnage(String, String),
 }
 
-fn signaler(lancer: Lanceur, erreur: ErreurEdition) {
-    if let Some(message) = erreur.message() {
+fn signaler(lancer: Lanceur, action: &Action, erreur: ErreurEdition) {
+    let message = match (action, erreur) {
+        (
+            Action::ChoisirPersonnage(_) | Action::AjouterPersonnage,
+            ErreurEdition::ConfigInvalide,
+        ) => Some(CONFIG_INVALIDE_PERSONNAGE),
+        _ => erreur.message(),
+    };
+    if let Some(message) = message {
         alerter(lancer, message);
     }
 }
 
 /// Dialogues, sur la première lecture. `None` : annulé, projet absent ou alerte déjà affichée.
+/// Choisir un personnage n'ouvre aucun dialogue.
 fn decider<'a>(
     action: &'a Action,
     config: &ConfigEditable,
@@ -44,7 +63,7 @@ fn decider<'a>(
         Action::Ajouter => {
             let dossier = choisir_dossier(lancer, INVITE_AJOUT)?;
             if config.contient(&dossier, home) {
-                signaler(lancer, ErreurEdition::DejaPresent);
+                signaler(lancer, action, ErreurEdition::DejaPresent);
                 return None;
             }
             let saisi = demander_nom(lancer, &nom_dossier(&dossier))?;
@@ -64,15 +83,29 @@ fn decider<'a>(
             let nom = config.nom_affiche(chemin)?;
             confirmer_retrait(lancer, &nom).then_some(Decision::Retirer(chemin))
         }
+        Action::ChoisirPersonnage(nom) => Some(Decision::ChoisirPersonnage(nom.as_deref())),
+        Action::AjouterPersonnage => {
+            let nom = demander_texte(lancer, QUESTION_NOM_PERSONNAGE, "")?;
+            if let Err(e) = config.nom_personnage_libre(&nom) {
+                signaler(lancer, action, e);
+                return None;
+            }
+            let adresse = demander_texte(lancer, QUESTION_ADRESSE, "")?;
+            if !url_valide(adresse.trim()) {
+                signaler(lancer, action, ErreurEdition::AdresseInvalide);
+                return None;
+            }
+            Some(Decision::AjouterPersonnage(nom, adresse))
+        }
     }
 }
 
-/// Édite la liste blanche. `true` : `config.toml` a été écrit.
+/// Édite `config.toml`. `true` : `config.toml` a été écrit.
 pub fn editer(action: &Action, config: &Path, home: Option<&OsStr>, lancer: Lanceur) -> bool {
     let premiere = match ConfigEditable::lire(config, home) {
         Ok(c) => c,
         Err(e) => {
-            signaler(lancer, e);
+            signaler(lancer, action, e);
             return false;
         }
     };
@@ -81,21 +114,40 @@ pub fn editer(action: &Action, config: &Path, home: Option<&OsStr>, lancer: Lanc
     };
     // Les dialogues ont duré : on applique sur une copie fraîche.
     let resultat = ConfigEditable::lire(config, home).and_then(|mut c| {
-        match decision {
-            Decision::Ajouter(dossier, saisi) => c.ajouter(&dossier, &saisi, home),
-            Decision::Renommer(chemin, saisi) => c.renommer(chemin, &saisi),
-            Decision::ChangerDossier(chemin, dossier) => c.changer_dossier(chemin, &dossier, home),
-            Decision::Retirer(chemin) => c.retirer(chemin),
+        let journal = match decision {
+            Decision::Ajouter(dossier, saisi) => c
+                .ajouter(&dossier, &saisi, home)
+                .map(|()| "projets modifiés depuis le menu"),
+            Decision::Renommer(chemin, saisi) => c
+                .renommer(chemin, &saisi)
+                .map(|()| "projets modifiés depuis le menu"),
+            Decision::ChangerDossier(chemin, dossier) => c
+                .changer_dossier(chemin, &dossier, home)
+                .map(|()| "projets modifiés depuis le menu"),
+            Decision::Retirer(chemin) => c
+                .retirer(chemin)
+                .map(|()| "projets modifiés depuis le menu"),
+            Decision::ChoisirPersonnage(nom) => {
+                if !c.choisir_personnage(nom)? {
+                    return Ok(None);
+                }
+                Ok("personnage changé depuis le menu")
+            }
+            Decision::AjouterPersonnage(nom, adresse) => c
+                .ajouter_personnage(&nom, &adresse)
+                .map(|()| "personnage ajouté depuis le menu"),
         }?;
-        c.ecrire(config, home)
+        c.ecrire(config, home)?;
+        Ok(Some(journal))
     });
     match resultat {
-        Ok(()) => {
-            log::info!("projets modifiés depuis le menu");
+        Ok(Some(journal)) => {
+            log::info!("{journal}");
             true
         }
+        Ok(None) => false,
         Err(e) => {
-            signaler(lancer, e);
+            signaler(lancer, action, e);
             false
         }
     }
@@ -451,5 +503,228 @@ mod tests {
         assert!(c.nom_affiche("~/A").is_some());
         assert!(c.nom_affiche("~/B").is_some());
         assert_eq!(c.nom_affiche("~/P"), Some("Joli".into()));
+    }
+
+    const URL_S: &str = "https://exemple.org/s.gif";
+    const URL_C: &str = "https://exemple.org/c.gif";
+
+    /// Config écrite à la main : son commentaire disparaît à la moindre réécriture.
+    fn avec_packs(config: &Path, actif: &str) -> Vec<u8> {
+        let texte = format!(
+            "# à la main\npersonnage = \"{actif}\"\n\n[personnages.Natsuki]\ndefaut = \"{URL_C}\"\n\n[personnages.Sayori]\ndefaut = \"{URL_S}\"\n"
+        );
+        fs::write(config, &texte).unwrap();
+        texte.into_bytes()
+    }
+
+    fn packs(config: &Path) -> toml::Value {
+        let table: toml::Table = fs::read_to_string(config).unwrap().parse().unwrap();
+        table["personnages"].clone()
+    }
+
+    #[test]
+    fn choisir_personnage_ecrit_sans_dialogue() {
+        let (tmp, config) = cadre();
+        let home = tmp.path();
+        avec_packs(&config, "Natsuki");
+        let avant = packs(&config);
+        let action = Action::ChoisirPersonnage(Some("Sayori".into()));
+        let (ecrit, appels) = jouer(&action, &config, home, vec![], |_| {});
+        assert!(ecrit);
+        assert!(appels.is_empty());
+        assert_eq!(lire(&config, home).personnage_actif(), Some("Sayori"));
+        assert_eq!(packs(&config), avant);
+    }
+
+    #[test]
+    fn choisir_aucun_retire_la_cle() {
+        let (tmp, config) = cadre();
+        let home = tmp.path();
+        avec_packs(&config, "Sayori");
+        let action = Action::ChoisirPersonnage(None);
+        let (ecrit, appels) = jouer(&action, &config, home, vec![], |_| {});
+        assert!(ecrit);
+        assert!(appels.is_empty());
+        assert!(
+            !fs::read_to_string(&config)
+                .unwrap()
+                .contains("personnage =")
+        );
+    }
+
+    #[test]
+    fn choisir_le_personnage_deja_actif_n_ecrit_rien() {
+        let (tmp, config) = cadre();
+        let avant = avec_packs(&config, "Sayori");
+        let action = Action::ChoisirPersonnage(Some("Sayori".into()));
+        let (ecrit, appels) = jouer(&action, &config, tmp.path(), vec![], |_| {});
+        assert!(!ecrit);
+        assert!(appels.is_empty());
+        assert_eq!(fs::read(&config).unwrap(), avant);
+    }
+
+    #[test]
+    fn choisir_personnage_disparu_ne_fait_rien() {
+        let (tmp, config) = cadre();
+        let avant = avec_packs(&config, "Sayori");
+        let action = Action::ChoisirPersonnage(Some("Yuri".into()));
+        let (ecrit, appels) = jouer(&action, &config, tmp.path(), vec![], |_| {});
+        assert!(!ecrit);
+        assert!(appels.is_empty());
+        assert_eq!(fs::read(&config).unwrap(), avant);
+    }
+
+    #[test]
+    fn ajouter_personnage_ecrit_le_pack_et_l_active() {
+        let (tmp, config) = cadre();
+        let home = tmp.path();
+        let (ecrit, appels) = jouer(
+            &Action::AjouterPersonnage,
+            &config,
+            home,
+            vec![ok("Chara\n"), ok(&format!("{URL_C}\n"))],
+            |_| {},
+        );
+        assert!(ecrit);
+        assert_eq!(appels.len(), 2);
+        assert_eq!(
+            appels[0][appels[0].len() - 2..],
+            ["Nom du personnage :", ""]
+        );
+        assert_eq!(
+            appels[1][appels[1].len() - 2..],
+            ["Adresse de l'image (https://…) :", ""]
+        );
+        assert_eq!(lire(&config, home).personnage_actif(), Some("Chara"));
+        let attendu: toml::Table = format!("[Chara]\ndefaut = \"{URL_C}\"\n").parse().unwrap();
+        assert_eq!(packs(&config), toml::Value::Table(attendu));
+    }
+
+    #[test]
+    fn ajouter_personnage_annule_a_chaque_etape() {
+        let (tmp, config) = cadre();
+        let avant = avec_packs(&config, "Sayori");
+        for reponses in [vec![annule()], vec![ok("Chara\n"), annule()]] {
+            let attendus = reponses.len();
+            let (ecrit, appels) = jouer(
+                &Action::AjouterPersonnage,
+                &config,
+                tmp.path(),
+                reponses,
+                |_| {},
+            );
+            assert!(!ecrit);
+            assert_eq!(appels.len(), attendus);
+            assert_eq!(fs::read(&config).unwrap(), avant);
+        }
+    }
+
+    #[test]
+    fn ajouter_personnage_nom_pris_alerte_avant_l_adresse() {
+        let (tmp, config) = cadre();
+        let avant = avec_packs(&config, "Sayori");
+        let (ecrit, appels) = jouer(
+            &Action::AjouterPersonnage,
+            &config,
+            tmp.path(),
+            vec![ok("Sayori\n"), ok("")],
+            |_| {},
+        );
+        assert!(!ecrit);
+        assert_eq!(appels.len(), 2);
+        assert_eq!(appels[1].last().unwrap(), "Ce personnage existe déjà.");
+        assert_eq!(fs::read(&config).unwrap(), avant);
+    }
+
+    #[test]
+    fn ajouter_personnage_adresse_invalide_alerte() {
+        let (tmp, config) = cadre();
+        let avant = avec_packs(&config, "Sayori");
+        let (ecrit, appels) = jouer(
+            &Action::AjouterPersonnage,
+            &config,
+            tmp.path(),
+            vec![ok("Chara\n"), ok("file:///x.gif\n"), ok("")],
+            |_| {},
+        );
+        assert!(!ecrit);
+        assert_eq!(appels.len(), 3);
+        assert_eq!(
+            appels[2].last().unwrap(),
+            "Adresse invalide : elle doit commencer par https:// et faire au plus 256 caractères."
+        );
+        assert_eq!(fs::read(&config).unwrap(), avant);
+    }
+
+    #[test]
+    fn config_invalide_alerte_propre_au_personnage() {
+        let (tmp, config) = cadre();
+        fs::write(&config, "ceci n'est pas = = du toml").unwrap();
+        let avant = fs::read(&config).unwrap();
+        for (action, message) in [
+            (
+                Action::ChoisirPersonnage(Some("X".into())),
+                "config.toml est invalide : corrige-la avant de changer de personnage.",
+            ),
+            (
+                Action::AjouterPersonnage,
+                "config.toml est invalide : corrige-la avant de changer de personnage.",
+            ),
+            (
+                Action::Ajouter,
+                "config.toml est invalide : corrige-la avant de modifier les projets.",
+            ),
+        ] {
+            let (ecrit, appels) = jouer(&action, &config, tmp.path(), vec![ok("")], |_| {});
+            assert!(!ecrit);
+            assert_eq!(appels.len(), 1);
+            assert_eq!(appels[0].last().unwrap(), message, "{action:?}");
+        }
+        assert_eq!(fs::read(&config).unwrap(), avant);
+    }
+
+    #[test]
+    fn lien_symbolique_alerte_sans_ecrire_pour_un_personnage() {
+        let (tmp, config) = cadre();
+        let cible = tmp.path().join("cible.toml");
+        let avant = avec_packs(&cible, "Sayori");
+        std::os::unix::fs::symlink(&cible, &config).unwrap();
+        let action = Action::ChoisirPersonnage(Some("Natsuki".into()));
+        let (ecrit, appels) = jouer(&action, &config, tmp.path(), vec![ok("")], |_| {});
+        assert!(!ecrit);
+        assert_eq!(appels.len(), 1);
+        assert_eq!(
+            appels[0].last().unwrap(),
+            "config.toml est un lien symbolique : modifie-la à la main."
+        );
+        assert_eq!(fs::read(&cible).unwrap(), avant);
+    }
+
+    #[test]
+    fn ajout_garde_une_modification_concurrente() {
+        let (tmp, config) = cadre();
+        let home = tmp.path();
+        avec_projet(&config, home, "A");
+        let b = dossier(home, "B");
+        let config2 = config.clone();
+        let home2 = home.to_path_buf();
+        let (ecrit, _) = jouer(
+            &Action::AjouterPersonnage,
+            &config,
+            home,
+            vec![ok("Chara\n"), ok(&format!("{URL_C}\n"))],
+            |n| {
+                if n == 2 {
+                    let mut c = ConfigEditable::lire(&config2, Some(home2.as_os_str())).unwrap();
+                    c.ajouter(&b, "", Some(home2.as_os_str())).unwrap();
+                    c.ecrire(&config2, Some(home2.as_os_str())).unwrap();
+                }
+            },
+        );
+        assert!(ecrit);
+        let c = lire(&config, home);
+        assert!(c.nom_affiche("~/A").is_some());
+        assert!(c.nom_affiche("~/B").is_some());
+        assert_eq!(c.personnages(), ["Chara"]);
     }
 }
