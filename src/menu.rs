@@ -443,14 +443,15 @@ fn lancer_edition(daemon: &Arc<Daemon>, action: crate::edition::Action) {
             let _fin = FinEdition;
             let home = std::env::var_os("HOME");
             let mut lanceur = crate::dialogues::lanceur_reel;
-            if crate::edition::editer(
+            crate::edition::editer(
                 &action,
                 &daemon.chemin_config(),
                 home.as_deref(),
                 &mut lanceur,
-            ) {
-                daemon.recharger_config();
-            }
+            );
+            // Même sans écriture : le fichier a pu changer à la main, et la coche le
+            // montre déjà. Sans changement de date, l'appel ne fait rien.
+            daemon.recharger_config();
         });
     if lance.is_err() {
         log::error!("fil d'édition impossible");
