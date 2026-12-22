@@ -6,6 +6,8 @@ Amendement du 2026-11-20 (section 14) : réécriture en Rust et widget de barre 
 
 Amendement du 2026-11-21 (section 15) : projets dans le menu, alias, Clauderune. Là où elle diverge des sections précédentes, la section 15 l'emporte.
 
+Amendement du 2026-12-22 (section 16) : personnages, image de la carte selon l'humeur. Là où elle diverge des sections précédentes, la section 16 l'emporte. Section 16 validée par Victor le 2026-12-22.
+
 ## 1. Objectif
 
 Quand une session Claude Code tourne sur la machine, le profil Discord affiche une carte « Joue à ClaudeCode » avec l'activité en cours, le modèle, les tokens et la durée. Le nom du projet n'apparaît que pour les projets explicitement autorisés.
@@ -406,3 +408,203 @@ Actions et libellés, codés en dur. Titre de tous les dialogues : « Clauderune
 - Icône de barre de menus : le même motif en monochrome (template), dessiné à la main sur une grille de 18 × 18 pixels logiques, rendue en 36 × 36. Trois variantes : Allumé, bulle pleine avec l'astérisque en creux ; En pause, contour de bulle et deux barres ; Arrêté, contour de bulle seul.
 - Côté Discord, rien ne change : le nom de l'application dans le Developer Portal et l'image `logo` restent.
 - Aucune crate ajoutée.
+
+## 16. Amendement du 2026-12-22 : personnages
+
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22.
+
+### 16.1 Intention et périmètre
+
+Demande de Victor (2026-12-22) : la grande image de la carte, fixe aujourd'hui (`logo`), devient un personnage animé qui change avec ce que fait Claude. Le personnage se choisit depuis la barre de menus, et d'autres peuvent être ajoutés plus tard.
+
+Objectifs de ce lot :
+
+- Une image par humeur (16.3), animée (GIF) ou fixe.
+- Plusieurs personnages, un seul actif, choisi dans le menu.
+- Ajouter un personnage sans recompiler.
+- Sans personnage, la carte reste exactement celle d'aujourd'hui.
+
+Hors périmètre de ce lot :
+
+- Le personnage original livré avec l'app, et son art (lot suivant, 16.9).
+- Renommer ou retirer un pack depuis le menu, et y saisir les images des autres humeurs : cela se fait à la main dans `config.toml`.
+- La vidéo (Discord n'affiche que des images) et les fichiers locaux (16.2).
+- Une image par libellé d'activité, un personnage par projet, une petite image au choix.
+
+À ne jamais produire :
+
+- Un personnage de jeu, ou toute image sous droits d'un tiers, dans le dépôt. Décision de Victor, 2026-12-22 : ces packs vivent dans sa config, hors dépôt. Même règle que l'icône de 15.4.
+- Une config valide dont la carte disparaît à cause d'une image.
+- Des packs perdus quand le menu réécrit `config.toml`.
+- Une URL que Discord refuse : un refus coupe la connexion (16.2, points 5 et 6). La limite de 256 caractères l'écarte.
+
+Ce que ce lot ne garantit pas : une image qui s'affiche. Une adresse morte donne une image cassée sous un texte intact (16.2, point 9), et le daemon, sans réseau, ne peut pas le savoir.
+
+### 16.2 Ce que Discord accepte (sondes du 2026-12-22)
+
+Quatre sondes par l'IPC local, sur le client Discord de Victor, avec des GIFs de 1080 × 1080 (418 et 434 Ko) servis par `raw.githubusercontent.com`.
+
+1. Une URL `https` dans `large_image` est acceptée. Discord renvoie un identifiant `mp:external/<empreinte>/https/<hôte>/<chemin>`. Confirmée.
+2. Un GIF passé ainsi s'anime, sur desktop et sur mobile. Confirmée (vu par Victor).
+3. Le passage d'une image à une autre est net. Un court trou au premier affichage d'une image, plus ensuite. Confirmée (vu par Victor, alternance toutes les 10 s).
+4. La même URL redonne le même identifiant. Constaté.
+5. Longueur de l'URL : 256 caractères, acceptée et rendue ; 257, acceptée mais `large_image` revient vide, l'image est perdue sans erreur ; 512, refusée (`ERROR`, code 4000, « length must be less than or equal to 300 characters long »). Entre 258 et 300 : non essayé. Limite retenue : 256.
+6. Un refus (`evt: ERROR`) fait échouer l'envoi dans `presence` : déconnexion, puis nouvel essai, comme pour un `details` trop long (5).
+7. Une clé d'asset inconnue est ignorée sans erreur : la carte est acceptée, le champ revient vide. Sur l'application de Victor, la clé `logo` ne se résout pas, ni en `large_image` ni en `small_image` (pas de badge, vu par Victor). La carte d'aujourd'hui montre donc l'icône de l'application par repli de Discord, pas l'asset `logo` de la section 5.
+8. Un `small_image` en URL s'affiche en badge sur le coin d'un `large_image` en URL. Confirmée (vu par Victor).
+9. Une URL qui répond 404 est acceptée : le texte de la carte reste, la grande image est cassée. Confirmée (vu par Victor).
+10. URL valides de forme mais sans image : `https://` seul, acceptée, `large_image` revient vide ; `https://localhost/a.gif` et un hôte inexistant, acceptées avec un identifiant. Aucun refus sous 257 caractères dans ces essais.
+
+Conséquences :
+
+- L'image doit être en ligne, à une URL publique : ce sont les serveurs de Discord qui la chargent. Ni fichier local (`file://`), ni `localhost`.
+- L'URL d'origine reste lisible dans l'identifiant renvoyé : elle est publique.
+- Discord ne dit jamais qu'une image manque. Seule la longueur provoque un refus.
+
+Non vérifié, sans effet sur ce lot : poids et dimensions maximales d'un GIF, hébergeurs autres que `raw.githubusercontent.com`, ce que Discord montre quand le fichier change sous la même URL, les longueurs de 258 à 300.
+
+### 16.3 Humeurs
+
+Cinq humeurs, liste fermée. L'humeur se déduit de l'activité affichée (4.3), avec les mêmes priorités :
+
+| Humeur | Activités |
+|---|---|
+| `dort` | « Inactif » |
+| `pilote` | « Pilote N sous-agents », « Pilote 1 sous-agent », « Pilote des sous-agents » |
+| `attend` | « Attend ta validation », « Attend ta réponse » |
+| `reflechit` | « Réfléchit », « Lit le code », « Cherche sur le web » |
+| `construit` | « Écrit du code », « Lance une commande », « Travaille » |
+
+- Toute activité a une humeur. Un libellé ajouté plus tard sans humeur ne passe pas : erreur de compilation ou test rouge.
+- Coût à prévoir : l'activité est aujourd'hui un texte (`Session.activite`, `libelle_outil`, `activite_affichee` dans `sessions`). Tenir la règle ci-dessus demande d'abord un type d'activité fermé, aux libellés inchangés. Faire correspondre des textes ne suffit pas.
+- `sessions` et `carte` restent sans entrée-sortie.
+- Cinq humeurs plutôt qu'une image par libellé : moins d'images à produire par personnage, et l'image change moins souvent que le texte. Décision de Victor, 2026-12-22.
+
+### 16.4 Config
+
+```toml
+personnage = "Chara"
+
+[personnages.Chara]
+defaut = "https://exemple.org/chara.gif"
+pilote = "https://exemple.org/chara-pilote.gif"
+dort   = "https://exemple.org/chara-dort.gif"
+```
+
+- `personnage` : nom du pack actif. Absent ou vide : aucun personnage. Un nom sans pack du même nom (comparaison exacte, casse comprise) rend la config invalide.
+- `[personnages.<nom>]` : un pack. Le nom suit les règles d'un alias (15.1). Pas de limite au nombre de packs.
+- Clés d'un pack, liste fermée : `defaut`, `reflechit`, `construit`, `pilote`, `attend`, `dort`. Au moins une. Une clé inconnue rend la config invalide : une faute de frappe ne passe pas en silence.
+- Valeur : une URL. Elle commence par `https://` suivi d'un hôte non vide, fait au plus 256 caractères, et ne contient que des caractères ASCII imprimables, sans espace. Sinon la config est invalide.
+- Image d'une humeur : la clé de l'humeur ; sinon `defaut` ; sinon pas de personnage pour cette humeur, et la carte est celle d'aujourd'hui.
+- Config invalide : comportement de 7.1. Rien n'est affiché, un avertissement part au journal, le menu dit « config.toml invalide ». Une faute dans un pack, même inactif, coupe donc la carte, comme une faute d'alias : un repli silencieux sur le logo cacherait la faute. Décision de Victor, 2026-12-22.
+- Le journal ne cite ni le nom d'un pack ni une URL, seulement le genre d'erreur.
+
+### 16.5 La carte
+
+Avec un personnage actif et une image pour l'humeur de la session affichée :
+
+```
+JOUE À
+ClaudeCode
+[GIF du personnage]   Écrit du code · DiscordRichClaude
+      (badge : logo)  Opus 5 · 445 k tokens
+                      01:23:45 écoulé
+```
+
+- `large_image` : l'URL. `large_text` : « Claude Code », inchangé.
+- `small_image` : `logo` (clé d'asset). `small_text` : « Claude Code ». Choix de rédaction : le logo garde l'identité Claude Code sur la carte. Le badge ne paraît que si l'asset `logo` existe dans le Developer Portal (étape manuelle de 8) ; sinon Discord l'ignore sans erreur (16.2, point 7).
+- Sinon : la carte de la section 5, sans `small_image`. Rien ne change pour qui n'a pas de personnage.
+- L'envoi ne change pas : seulement si la carte a changé, au plus une fois par 15 s. L'image fait partie de la carte comparée.
+- `details`, `state`, chrono, masquage et états (14.2) : inchangés.
+
+### 16.6 Menu « Personnage »
+
+```
+Allumé
+Allumer
+Mettre en pause
+Arrêter
+──────────
+Projets ▸
+Personnage ▸   ✓ Aucun
+               ──────────
+                 Chara
+                 Sayori
+               ──────────
+               Ajouter un personnage…
+──────────
+Quitter
+```
+
+Choisir :
+
+- Une coche sur la ligne active. « Aucun » : pas de personnage.
+- Packs triés par nom, sans tenir compte de la casse. Aucun pack : « Aucun » coché, puis « Ajouter un personnage… ».
+- Config invalide ou en lien symbolique : une ligne grisée « config.toml invalide », puis « Ajouter un personnage… » (qui affichera l'erreur).
+- Disponible dans les trois états. Reconstruit dans les mêmes cas que « Projets » (15.2).
+- Un clic écrit `personnage` dans `config.toml` (16.7). « Aucun » retire la clé. Un clic sur la ligne déjà cochée n'écrit rien. Pas de confirmation.
+- Les coches sont remises d'après la config après chaque clic, quel qu'en soit le résultat (ligne déjà cochée, clic ignoré pendant une autre édition, écriture en échec). La bibliothèque de menu inverse la coche d'elle-même à chaque clic, avant de prévenir l'app (`muda` 0.15.3) : sans cette remise, le menu mentirait.
+
+Ajouter (décision de Victor, 2026-12-22 : ajout simple) :
+
+- « Ajouter un personnage… » : champ « Nom du personnage : », vide, boutons « Annuler » et « OK ». Puis champ « Adresse de l'image (https://…) : », vide, mêmes boutons.
+- Le pack est écrit avec la seule clé `defaut`, et devient le personnage actif. Choix de rédaction : celui qui ajoute veut voir le résultat sur sa carte.
+- Les images des autres humeurs, le renommage et le retrait se font à la main dans `config.toml`.
+- « Annuler », à l'une ou l'autre étape, ne change rien.
+
+Erreurs, dans une alerte avec un bouton « OK ». Titre de tous les dialogues : « Clauderune ».
+
+- « Nom invalide : 1 à 32 caractères, sans caractère de contrôle. » ;
+- « Ce personnage existe déjà. » (comparaison exacte) ;
+- « Adresse invalide : elle doit commencer par https:// et faire au plus 256 caractères. » (toute adresse refusée par 16.4) ;
+- « config.toml est invalide : corrige-la avant de changer de personnage. » ;
+- « config.toml est un lien symbolique : modifie-la à la main. » ;
+- « Impossible d'écrire config.toml (voir le journal). ».
+
+Comme en 15.2 : dialogues par `/usr/bin/osascript` sur un fil à part, textes passés en arguments, une seule édition à la fois (projets compris), un échec d'`osascript` vaut une annulation.
+
+Journal : « personnage changé depuis le menu » et « personnage ajouté depuis le menu », sans nom ni adresse.
+
+### 16.7 Écriture de `config.toml`
+
+Complète 15.3.
+
+- La réécriture complète garde `personnage` et tous les `[personnages.<nom>]`, que l'écriture vienne du menu « Projets » ou du menu « Personnage ». Les autres clés inconnues et les commentaires personnels restent perdus.
+- Fichier rendu : `personnage` avec les clés de tête, avant `[projets]` (omise s'il n'y a aucun personnage) ; les packs après `[projets.alias]`, triés par nom, clés dans l'ordre `defaut`, `reflechit`, `construit`, `pilote`, `attend`, `dort`.
+- Relecture avant écriture (15.3) : le texte rendu doit aussi redonner le même `personnage` et les mêmes packs, sinon rien n'est écrit.
+- Un ajout par le menu écrit, en une seule fois, le nouveau pack et `personnage`.
+
+### 16.8 Confidentialité, réseau, dépendances
+
+- 7.5 reste vrai : le daemon n'ouvre aucune connexion réseau. Il passe une URL à Discord par l'IPC local, et Discord charge l'image. Dépendance nouvelle, de fait : l'hébergeur de l'image.
+- Complète 7.4 : une URL de pack part sur Discord telle quelle, et reste lisible par qui voit la carte. Ne jamais y mettre de jeton ni de nom privé. C'est la seule donnée nouvelle envoyée à Discord ; elle vient de la config, jamais d'un événement. 7.3 ne change pas.
+- Aucune crate ajoutée.
+- README : un exemple de pack, le rappel que l'image doit être en ligne et que son URL est publique, et la façon la plus simple de l'obtenir (copier l'adresse d'une image déjà en ligne, ou déposer la sienne dans un dépôt public).
+
+### 16.9 Approches
+
+- A. Packs dans `config.toml`. Un seul fichier, un seul rechargement, une seule validation. Coût : la réécriture complète de 15.3 doit apprendre à garder les packs ; une installation neuve n'a pas de personnage.
+- B. A, plus un personnage original intégré au binaire (URLs du dépôt). Coût : dépôt public, URLs figées par tag, règle à fixer quand un pack de la config porte le même nom.
+- C. Un fichier par pack dans un dossier dédié. Écartée : un dossier de plus à surveiller, de nouveaux chemins à tester, et le partage de packs n'est pas demandé.
+
+Décision de Victor, 2026-12-22 : A pour ce lot, B au lot suivant.
+
+Lot suivant, design à part : un personnage original en pixel art (PixelLab, agrandi au plus proche voisin), hébergé en ligne et intégré au binaire. Hébergement : Victor envisage (2026-12-22) un dépôt public à part qui regroupe tous les GIFs ; le lot suivant tranchera entre ce dépôt et celui-ci.
+
+### 16.10 Tests et preuve
+
+Les règles de la section 10 et de `CLAUDE.md` valent : Discord mocké, aucun vrai chemin utilisateur, aucun vrai `osascript`.
+
+- Chaque refus de 16.4 a un test, vu échouer avant d'y croire.
+- Sans `personnage`, le JSON envoyé à Discord est identique à celui d'aujourd'hui : pas de `small_image`.
+- Chaque activité de 4.2 et 4.3 donne l'humeur de 16.3.
+- Après une édition de projet, `personnage` et les packs sont intacts dans le fichier réécrit.
+- Après un clic qui n'écrit rien, la coche est revenue sur le personnage de la config.
+- Les tests n'utilisent que des URL factices (`https://exemple.org/…`). Aucune image n'entre dans le dépôt pour ce lot.
+- Preuve en vrai, par Victor, avec les packs de sa propre config : ajouter un personnage par le menu et voir son image sur Discord ; ajouter à la main l'image d'une autre humeur et la voir suivre l'activité ; revenir à « Aucun » ; ajouter un projet par le menu et retrouver ses packs.
+
+### 16.11 Laissé au constructeur
+
+- La forme de l'humeur dans le code et l'endroit où vit la correspondance de 16.3, tant que `sessions` et `carte` restent pures.
+- Les types de `Carte` (l'image n'est plus une constante).
+- Les identifiants des lignes du menu.
