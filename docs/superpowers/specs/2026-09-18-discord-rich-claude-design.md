@@ -6,7 +6,7 @@ Amendement du 2026-11-20 (section 14) : réécriture en Rust et widget de barre 
 
 Amendement du 2026-11-21 (section 15) : projets dans le menu, alias, Clauderune. Là où elle diverge des sections précédentes, la section 15 l'emporte.
 
-Amendement du 2026-12-22 (section 16) : personnages, image de la carte selon l'humeur. Là où elle diverge des sections précédentes, la section 16 l'emporte. Section 16 validée par Victor le 2026-12-22.
+Amendement du 2026-12-22 (section 16) : personnages, image de la carte selon l'humeur. Là où elle diverge des sections précédentes, la section 16 l'emporte. Section 16 validée par Victor le 2026-12-22. La section 16 a été alignée sur le code après exécution du plan, le 2026-12-22.
 
 ## 1. Objectif
 
@@ -494,7 +494,7 @@ dort   = "https://exemple.org/chara-dort.gif"
 - `personnage` : nom du pack actif. Absent ou vide : aucun personnage. Un nom sans pack du même nom (comparaison exacte, casse comprise) rend la config invalide.
 - `[personnages.<nom>]` : un pack. Le nom suit les règles d'un alias (15.1). Pas de limite au nombre de packs.
 - Clés d'un pack, liste fermée : `defaut`, `reflechit`, `construit`, `pilote`, `attend`, `dort`. Au moins une. Une clé inconnue rend la config invalide : une faute de frappe ne passe pas en silence.
-- Valeur : une URL. Elle commence par `https://` suivi d'un hôte non vide, fait au plus 256 caractères, et ne contient que des caractères ASCII imprimables, sans espace. Sinon la config est invalide.
+- Valeur : une URL. Elle commence par `https://` suivi aussitôt d'une lettre ou d'un chiffre ASCII, n'a pas de `@` avant le premier `/`, `?` ou `#`, fait au plus 256 caractères, et ne contient que des caractères ASCII imprimables, sans espace. Sinon la config est invalide. L'adresse est lisible par qui voit la carte : un identifiant n'a rien à y faire.
 - Image d'une humeur : la clé de l'humeur ; sinon `defaut` ; sinon pas de personnage pour cette humeur, et la carte est celle d'aujourd'hui.
 - Config invalide : comportement de 7.1. Rien n'est affiché, un avertissement part au journal, le menu dit « config.toml invalide ». Une faute dans un pack, même inactif, coupe donc la carte, comme une faute d'alias : un repli silencieux sur le logo cacherait la faute. Décision de Victor, 2026-12-22.
 - Le journal ne cite ni le nom d'un pack ni une URL, seulement le genre d'erreur.
@@ -544,6 +544,7 @@ Choisir :
 - Disponible dans les trois états. Reconstruit dans les mêmes cas que « Projets » (15.2).
 - Un clic écrit `personnage` dans `config.toml` (16.7). « Aucun » retire la clé. Un clic sur la ligne déjà cochée n'écrit rien. Pas de confirmation.
 - Les coches sont remises d'après la config après chaque clic, quel qu'en soit le résultat (ligne déjà cochée, clic ignoré pendant une autre édition, écriture en échec). La bibliothèque de menu inverse la coche d'elle-même à chaque clic, avant de prévenir l'app (`muda` 0.15.3) : sans cette remise, le menu mentirait.
+- Un clic sur un personnage retiré à la main depuis la construction du menu n'écrit rien et n'alerte pas ; la ligne disparaît à la reconstruction. Exception : si `personnage` nomme encore le pack retiré, la config est invalide, avec l'alerte correspondante.
 
 Ajouter (décision de Victor, 2026-12-22 : ajout simple) :
 
@@ -551,6 +552,7 @@ Ajouter (décision de Victor, 2026-12-22 : ajout simple) :
 - Le pack est écrit avec la seule clé `defaut`, et devient le personnage actif. Choix de rédaction : celui qui ajoute veut voir le résultat sur sa carte.
 - Les images des autres humeurs, le renommage et le retrait se font à la main dans `config.toml`.
 - « Annuler », à l'une ou l'autre étape, ne change rien.
+- Le nom et l'adresse saisis sont rognés (espaces et retours à la ligne autour) avant contrôle.
 
 Erreurs, dans une alerte avec un bouton « OK ». Titre de tous les dialogues : « Clauderune ».
 
@@ -563,6 +565,8 @@ Erreurs, dans une alerte avec un bouton « OK ». Titre de tous les dialogues : 
 
 Comme en 15.2 : dialogues par `/usr/bin/osascript` sur un fil à part, textes passés en arguments, une seule édition à la fois (projets compris), un échec d'`osascript` vaut une annulation.
 
+Après toute édition, qu'elle ait écrit ou non, la config est rechargée : une modification faite à la main part sur la carte sans attendre le tour de contrôle.
+
 Journal : « personnage changé depuis le menu » et « personnage ajouté depuis le menu », sans nom ni adresse.
 
 ### 16.7 Écriture de `config.toml`
@@ -571,6 +575,8 @@ Complète 15.3.
 
 - La réécriture complète garde `personnage` et tous les `[personnages.<nom>]`, que l'écriture vienne du menu « Projets » ou du menu « Personnage ». Les autres clés inconnues et les commentaires personnels restent perdus.
 - Fichier rendu : `personnage` avec les clés de tête, avant `[projets]` (omise s'il n'y a aucun personnage) ; les packs après `[projets.alias]`, triés par nom, clés dans l'ordre `defaut`, `reflechit`, `construit`, `pilote`, `attend`, `dort`.
+- Dans le fichier, les packs suivent l'ordre exact des caractères du nom (`Zed` avant `bob`) ; dans le menu, le tri ignore la casse.
+- Le nom d'un pack est toujours réécrit entre guillemets (`[personnages."Chara"]`).
 - Relecture avant écriture (15.3) : le texte rendu doit aussi redonner le même `personnage` et les mêmes packs, sinon rien n'est écrit.
 - Un ajout par le menu écrit, en une seule fois, le nouveau pack et `personnage`.
 
@@ -599,7 +605,7 @@ Les règles de la section 10 et de `CLAUDE.md` valent : Discord mocké, aucun vr
 - Sans `personnage`, le JSON envoyé à Discord est identique à celui d'aujourd'hui : pas de `small_image`.
 - Chaque activité de 4.2 et 4.3 donne l'humeur de 16.3.
 - Après une édition de projet, `personnage` et les packs sont intacts dans le fichier réécrit.
-- Après un clic qui n'écrit rien, la coche est revenue sur le personnage de la config.
+- Après un clic qui n'écrit rien, la coche est revenue sur le personnage de la config. Pas de test automatique (muda ne s'exécute pas sans interface) : cela se vérifie à la main. Le test `clic_sans_ecriture_garde_l_actif` prouve seulement que la config n'a pas changé.
 - Les tests n'utilisent que des URL factices (`https://exemple.org/…`). Aucune image n'entre dans le dépôt pour ce lot.
 - Preuve en vrai, par Victor, avec les packs de sa propre config : ajouter un personnage par le menu et voir son image sur Discord ; ajouter à la main l'image d'une autre humeur et la voir suivre l'activité ; revenir à « Aucun » ; ajouter un projet par le menu et retrouver ses packs.
 

@@ -270,6 +270,8 @@
   3. Clic sur la ligne déjà cochée : la coche reste. Clic sur « Aucun » : la carte revient au logo, sans badge.
   4. « Projets ▸ Ajouter un projet… » : le pack est toujours dans `config.toml`.
   5. Une faute dans le pack (clé `dor`) : la carte disparaît, le menu dit « config.toml invalide », le journal ne cite ni le nom ni l'adresse.
+  6. Retirer à la main un pack (pas le pack actif) de `config.toml`, puis, avant 30 secondes, cliquer sa ligne dans le menu : rien n'est écrit, aucune alerte, la ligne disparaît.
+  7. Ouvrir « Ajouter un personnage… », laisser le dialogue ouvert, cliquer un autre personnage : rien ne change, la coche reste sur le personnage de la config.
 
 ## Après les tâches
 
