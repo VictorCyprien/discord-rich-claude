@@ -108,7 +108,7 @@ pilote = "https://exemple.org/chara-pilote.gif"
 dort   = "https://exemple.org/chara-dort.gif"
 ```
 
-`personnage` est une clé de tête : place-la avant `[projets]`. Elle nomme le pack actif, à la casse près ; absente ou vide, il n'y a pas de personnage.
+`personnage` est une clé de tête : place-la avant `[projets]`. Elle nomme le pack actif exactement, majuscules comprises ; absente ou vide, il n'y a pas de personnage.
 
 Il y a cinq humeurs, déduites de l'activité affichée :
 
