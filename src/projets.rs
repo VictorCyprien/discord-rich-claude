@@ -1,5 +1,6 @@
 //! Configuration éditable : lecture de `config.toml`, opérations sur la liste
-//! blanche des projets, réécriture complète du fichier. Voir la spec, section 15.
+//! blanche des projets et sur les personnages, réécriture complète du fichier.
+//! Voir la spec, sections 15 et 16.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -7,8 +8,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::chemins::resoudre;
-use crate::config::{Config, alias_valide, nom_affiche, resoudre_entree, valider};
+use crate::config::{
+    Config, Pack, alias_valide, nom_affiche, resoudre_entree, url_valide, valider,
+};
 use crate::installation::ecrire_fichier_atomique;
+use crate::sessions::Humeur;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErreurEdition {
@@ -19,10 +23,14 @@ pub enum ErreurEdition {
     Ecriture,
     ProjetAbsent,
     DossierTropLarge,
+    PersonnageExistant,
+    AdresseInvalide,
+    PersonnageAbsent,
 }
 
 impl ErreurEdition {
-    /// Texte de l'alerte (spec 15.2) ; `ProjetAbsent` ne s'affiche pas.
+    /// Texte de l'alerte (spec 15.2 et 16.6) ; `ProjetAbsent` et
+    /// `PersonnageAbsent` ne s'affichent pas.
     pub fn message(self) -> Option<&'static str> {
         match self {
             ErreurEdition::DejaPresent => Some("Ce dossier est déjà dans la liste."),
@@ -39,7 +47,11 @@ impl ErreurEdition {
             ErreurEdition::DossierTropLarge => {
                 Some("Choisis un dossier de projet, pas la racine ni le dossier personnel.")
             }
-            ErreurEdition::ProjetAbsent => None,
+            ErreurEdition::PersonnageExistant => Some("Ce personnage existe déjà."),
+            ErreurEdition::AdresseInvalide => Some(
+                "Adresse invalide : elle doit commencer par https:// et faire au plus 256 caractères.",
+            ),
+            ErreurEdition::ProjetAbsent | ErreurEdition::PersonnageAbsent => None,
         }
     }
 }
@@ -68,6 +80,8 @@ pub struct ConfigEditable {
     masquer_apres_min: Option<toml::Value>,
     rotation_s: Option<toml::Value>,
     entrees: Vec<Entree>,
+    personnage: Option<String>,
+    personnages: BTreeMap<String, Pack>,
 }
 
 /// Dernier élément du chemin résolu.
@@ -141,6 +155,8 @@ impl ConfigEditable {
                     masquer_apres_min: None,
                     rotation_s: None,
                     entrees: Vec::new(),
+                    personnage: None,
+                    personnages: BTreeMap::new(),
                 });
             }
             Err(_) => return Err(ErreurEdition::ConfigInvalide),
@@ -171,6 +187,8 @@ impl ConfigEditable {
             masquer_apres_min: brut.get("masquer_apres_min").cloned(),
             rotation_s: brut.get("rotation_s").cloned(),
             entrees,
+            personnage: config.personnage,
+            personnages: config.personnages,
         })
     }
 
@@ -265,6 +283,62 @@ impl ConfigEditable {
         Ok(())
     }
 
+    /// Noms des packs, triés sans tenir compte de la casse, puis par nom exact.
+    pub fn personnages(&self) -> Vec<String> {
+        let mut noms: Vec<String> = self.personnages.keys().cloned().collect();
+        // Tri stable : à casse près égale, l'ordre exact de la `BTreeMap` reste.
+        noms.sort_by_key(|n| n.to_lowercase());
+        noms
+    }
+
+    pub fn personnage_actif(&self) -> Option<&str> {
+        self.personnage.as_deref()
+    }
+
+    /// Nom saisi, rogné, s'il peut nommer un nouveau pack.
+    pub fn nom_personnage_libre(&self, saisi: &str) -> Result<String, ErreurEdition> {
+        let nom = saisi.trim();
+        if !alias_valide(nom) {
+            Err(ErreurEdition::NomInvalide)
+        } else if self.personnages.contains_key(nom) {
+            Err(ErreurEdition::PersonnageExistant)
+        } else {
+            Ok(nom.to_string())
+        }
+    }
+
+    /// Rend `false` si `nom` est déjà le personnage actif : rien à écrire.
+    pub fn choisir_personnage(&mut self, nom: Option<&str>) -> Result<bool, ErreurEdition> {
+        if nom == self.personnage_actif() {
+            return Ok(false);
+        }
+        if nom.is_some_and(|n| !self.personnages.contains_key(n)) {
+            return Err(ErreurEdition::PersonnageAbsent);
+        }
+        self.personnage = nom.map(str::to_string);
+        Ok(true)
+    }
+
+    /// Nouveau pack avec la seule clé `defaut`, qui devient actif.
+    pub fn ajouter_personnage(
+        &mut self,
+        saisi_nom: &str,
+        saisi_adresse: &str,
+    ) -> Result<(), ErreurEdition> {
+        let nom = self.nom_personnage_libre(saisi_nom)?;
+        let adresse = saisi_adresse.trim();
+        if !url_valide(adresse) {
+            return Err(ErreurEdition::AdresseInvalide);
+        }
+        let pack = Pack {
+            defaut: Some(adresse.to_string()),
+            ..Pack::default()
+        };
+        self.personnages.insert(nom.clone(), pack);
+        self.personnage = Some(nom);
+        Ok(())
+    }
+
     fn position(&self, chemin: &str) -> Result<usize, ErreurEdition> {
         self.entrees
             .iter()
@@ -293,6 +367,9 @@ impl ConfigEditable {
             texte(&self.masquer_apres_min, "60")
         ));
         s.push_str(&format!("rotation_s = {}\n", texte(&self.rotation_s, "20")));
+        if let Some(nom) = &self.personnage {
+            s.push_str(&format!("personnage = {}\n", cle_toml(nom)));
+        }
         s.push_str("\n[projets]\n");
         s.push_str(
             "# Refusé par défaut : seuls ces dossiers (chemins complets) affichent leur nom.\n",
@@ -320,13 +397,25 @@ impl ConfigEditable {
                 }
             }
         }
+        for (nom, pack) in &self.personnages {
+            s.push_str(&format!("\n[personnages.{}]\n", cle_toml(nom)));
+            if let Some(url) = &pack.defaut {
+                s.push_str(&format!("defaut = {}\n", cle_toml(url)));
+            }
+            for humeur in Humeur::TOUTES {
+                if let Some(url) = pack.humeurs.get(&humeur) {
+                    s.push_str(&format!("{} = {}\n", humeur.cle(), cle_toml(url)));
+                }
+            }
+        }
         s
     }
 
     /// Réécrit `cible` en entier : atomique, 0600, jamais à travers un lien.
     ///
     /// Le texte rendu est relu et validé avant d'écrire : s'il ne redonne pas la
-    /// même liste blanche et les mêmes alias, rien n'est écrit.
+    /// même liste blanche, les mêmes alias, le même personnage et les mêmes
+    /// packs, rien n'est écrit.
     pub fn ecrire(&self, cible: &Path, home: Option<&OsStr>) -> Result<(), ErreurEdition> {
         if fs::symlink_metadata(cible).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err(ErreurEdition::LienSymbolique);
@@ -356,13 +445,18 @@ impl ConfigEditable {
         let Ok(Config {
             projets_autorises,
             alias,
+            personnage,
+            personnages,
             ..
         }) = valider(&table, home)
         else {
             return false;
         };
         let attendus: Vec<&PathBuf> = self.entrees.iter().map(|e| &e.resolu).collect();
-        projets_autorises.iter().eq(attendus) && alias == self.alias_par_chemin()
+        projets_autorises.iter().eq(attendus)
+            && alias == self.alias_par_chemin()
+            && personnage == self.personnage
+            && personnages == self.personnages
     }
 }
 
@@ -810,5 +904,199 @@ autorises = [
             Err(ErreurEdition::LienSymbolique)
         );
         assert_eq!(fs::read_to_string(&vrai).unwrap(), "intact");
+    }
+
+    /// Deux packs, "Chara" (complet, actif) et "Sayori", écrits dans le désordre.
+    const AVEC_PACKS: &str = r#"personnage = "Chara"
+
+[projets]
+autorises = ["~/a"]
+
+[projets.alias]
+"~/a" = "Aa"
+
+[personnages.Sayori]
+defaut = "https://exemple.org/s.gif"
+
+[personnages.Chara]
+dort = "https://exemple.org/c-dort.gif"
+attend = "https://exemple.org/c-attend.gif"
+pilote = "https://exemple.org/c-pilote.gif"
+construit = "https://exemple.org/c-construit.gif"
+reflechit = "https://exemple.org/c-reflechit.gif"
+defaut = "https://exemple.org/c.gif"
+"#;
+
+    fn valide(texte: &str, home: Option<&OsStr>) -> Config {
+        valider(&texte.parse::<toml::Table>().unwrap(), home).unwrap()
+    }
+
+    fn avec_packs(noms: &[&str]) -> ConfigEditable {
+        let mut c = vide();
+        for nom in noms {
+            c.ajouter_personnage(nom, "https://exemple.org/x.gif")
+                .unwrap();
+        }
+        c
+    }
+
+    #[test]
+    fn rendu_sans_personnage_inchange() {
+        let rendu = avec(&[("~/a", Some("Aa"))]).rendre();
+        assert!(!rendu.contains("personnage"), "{rendu}");
+        assert!(!rendu.contains("[personnages"), "{rendu}");
+    }
+
+    #[test]
+    fn edition_de_projet_garde_les_packs() {
+        let home = TempDir::new().unwrap();
+        let h = Some(home.path().as_os_str());
+        dossier(home.path(), "a");
+        let avant = valide(AVEC_PACKS, h);
+        let mut c = lire_texte(home.path(), AVEC_PACKS).unwrap();
+        c.ajouter(&dossier(home.path(), "b"), "", h).unwrap();
+        let cible = home.path().join("sortie.toml");
+        c.ecrire(&cible, h).unwrap();
+        let apres = valide(&fs::read_to_string(&cible).unwrap(), h);
+        assert_eq!(apres.projets_autorises.len(), 2);
+        assert_eq!(apres.personnage, avant.personnage);
+        assert_eq!(apres.personnages, avant.personnages);
+    }
+
+    #[test]
+    fn rendu_ordre_des_cles() {
+        let home = TempDir::new().unwrap();
+        dossier(home.path(), "a");
+        let rendu = lire_texte(home.path(), AVEC_PACKS).unwrap().rendre();
+        assert!(
+            rendu.contains("rotation_s = 20\npersonnage = \"Chara\"\n\n[projets]\n"),
+            "{rendu}"
+        );
+        let packs = "\"~/a\" = \"Aa\"
+
+[personnages.\"Chara\"]
+defaut = \"https://exemple.org/c.gif\"
+reflechit = \"https://exemple.org/c-reflechit.gif\"
+construit = \"https://exemple.org/c-construit.gif\"
+pilote = \"https://exemple.org/c-pilote.gif\"
+attend = \"https://exemple.org/c-attend.gif\"
+dort = \"https://exemple.org/c-dort.gif\"
+
+[personnages.\"Sayori\"]
+defaut = \"https://exemple.org/s.gif\"
+";
+        assert!(rendu.ends_with(packs), "{rendu}");
+    }
+
+    #[test]
+    fn aller_retour_nom_a_caracteres_speciaux() {
+        let home = TempDir::new().unwrap();
+        let h = Some(home.path().as_os_str());
+        let nom = "Cha\"ra \\ é 🙂.x & y";
+        let cible = home.path().join("sortie.toml");
+        avec_packs(&[nom]).ecrire(&cible, h).unwrap();
+        let relu = ConfigEditable::lire(&cible, h).unwrap();
+        assert_eq!(relu.personnages(), [nom]);
+        assert_eq!(relu.personnage_actif(), Some(nom));
+    }
+
+    #[test]
+    fn relecture_refuse_un_pack_perdu() {
+        let mut c = avec_packs(&["Chara", "Sayori"]);
+        let rendu = c.rendre();
+        assert!(c.relecture_fidele(&rendu, None));
+        // Le pack actif est "Sayori" : sans ce bloc-ci la config reste valide.
+        let sans_pack = rendu.replace(
+            "\n[personnages.\"Chara\"]\ndefaut = \"https://exemple.org/x.gif\"\n",
+            "",
+        );
+        assert_ne!(sans_pack, rendu);
+        assert!(!c.relecture_fidele(&sans_pack, None));
+
+        let sans_actif = rendu.replace("personnage = \"Sayori\"\n", "");
+        assert_ne!(sans_actif, rendu);
+        assert!(!c.relecture_fidele(&sans_actif, None));
+
+        c.choisir_personnage(None).unwrap();
+        assert!(!c.relecture_fidele(&rendu, None));
+    }
+
+    #[test]
+    fn choisir_personnage_cas() {
+        let mut c = avec_packs(&["Chara", "Sayori"]);
+        assert_eq!(c.choisir_personnage(Some("Chara")), Ok(true));
+        assert_eq!(c.personnage_actif(), Some("Chara"));
+        assert_eq!(c.choisir_personnage(Some("Chara")), Ok(false));
+        assert_eq!(
+            c.choisir_personnage(Some("chara")),
+            Err(ErreurEdition::PersonnageAbsent)
+        );
+        assert_eq!(c.personnage_actif(), Some("Chara"));
+        assert_eq!(c.choisir_personnage(None), Ok(true));
+        assert_eq!(c.personnage_actif(), None);
+        assert_eq!(c.choisir_personnage(None), Ok(false));
+    }
+
+    #[test]
+    fn ajouter_personnage_cas() {
+        let mut c = vide();
+        c.ajouter_personnage(" Chara ", " https://exemple.org/c.gif\n")
+            .unwrap();
+        assert_eq!(c.personnages(), ["Chara"]);
+        assert_eq!(c.personnage_actif(), Some("Chara"));
+        assert_eq!(
+            c.personnages["Chara"],
+            Pack {
+                defaut: Some("https://exemple.org/c.gif".into()),
+                ..Pack::default()
+            }
+        );
+
+        let avant = c.rendre();
+        let adresse = "https://exemple.org/d.gif";
+        assert_eq!(
+            c.ajouter_personnage(" Chara", adresse),
+            Err(ErreurEdition::PersonnageExistant)
+        );
+        for nom in [&"x".repeat(33), "  "] {
+            assert_eq!(
+                c.ajouter_personnage(nom, adresse),
+                Err(ErreurEdition::NomInvalide)
+            );
+        }
+        let longue = format!("https://exemple.org/{}", "a".repeat(237));
+        assert_eq!(longue.len(), 257);
+        for mauvaise in ["file:///x.gif", &longue] {
+            assert_eq!(
+                c.ajouter_personnage("Sayori", mauvaise),
+                Err(ErreurEdition::AdresseInvalide)
+            );
+        }
+        assert_eq!(c.rendre(), avant);
+        assert_eq!(c.nom_personnage_libre(" Sayori ").as_deref(), Ok("Sayori"));
+    }
+
+    #[test]
+    fn personnages_tries_sans_casse() {
+        let c = avec_packs(&["zoe", "Abel", "bob"]);
+        assert_eq!(c.personnages(), ["Abel", "bob", "zoe"]);
+        // La majuscule de "Zed" le mettrait avant "bob" dans un tri exact.
+        let c = avec_packs(&["zoe", "Zed", "bob", "Bob", "Abel"]);
+        assert_eq!(c.personnages(), ["Abel", "Bob", "bob", "Zed", "zoe"]);
+    }
+
+    #[test]
+    fn messages_des_erreurs_de_personnage() {
+        assert_eq!(
+            ErreurEdition::PersonnageExistant.message(),
+            Some("Ce personnage existe déjà.")
+        );
+        assert_eq!(
+            ErreurEdition::AdresseInvalide.message(),
+            Some(
+                "Adresse invalide : elle doit commencer par https:// et faire au plus 256 caractères."
+            )
+        );
+        assert_eq!(ErreurEdition::PersonnageAbsent.message(), None);
     }
 }
