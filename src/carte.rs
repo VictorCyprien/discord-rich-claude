@@ -232,7 +232,8 @@ pub fn construire_carte(
     }
     let activite = activite_affichee(session, maintenant, config.inactif_apres_min * 60.0);
     let details = format!(
-        "{activite} · {}",
+        "{} · {}",
+        activite.libelle(),
         nom_projet(
             session.cwd.as_deref(),
             &config.projets_autorises,
