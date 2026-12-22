@@ -93,6 +93,16 @@ pub fn nom_dossier(dossier: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Adresse saisie, rognée, si `url_valide` l'accepte.
+pub fn adresse_saisie(saisi: &str) -> Result<String, ErreurEdition> {
+    let adresse = saisi.trim();
+    if url_valide(adresse) {
+        Ok(adresse.to_string())
+    } else {
+        Err(ErreurEdition::AdresseInvalide)
+    }
+}
+
 /// Forme écrite dans `config.toml` : `~/reste` sous `home`, sinon le chemin
 /// absolu, sans `/` final (sauf pour `/`).
 pub fn forme_ecrite(dossier: &Path, home: Option<&OsStr>) -> String {
@@ -326,12 +336,8 @@ impl ConfigEditable {
         saisi_adresse: &str,
     ) -> Result<(), ErreurEdition> {
         let nom = self.nom_personnage_libre(saisi_nom)?;
-        let adresse = saisi_adresse.trim();
-        if !url_valide(adresse) {
-            return Err(ErreurEdition::AdresseInvalide);
-        }
         let pack = Pack {
-            defaut: Some(adresse.to_string()),
+            defaut: Some(adresse_saisie(saisi_adresse)?),
             ..Pack::default()
         };
         self.personnages.insert(nom.clone(), pack);
@@ -1074,6 +1080,44 @@ defaut = \"https://exemple.org/s.gif\"
         }
         assert_eq!(c.rendre(), avant);
         assert_eq!(c.nom_personnage_libre(" Sayori ").as_deref(), Ok("Sayori"));
+    }
+
+    #[test]
+    fn adresse_saisie_cas() {
+        assert_eq!(
+            adresse_saisie("  https://exemple.org/c.gif \n").as_deref(),
+            Ok("https://exemple.org/c.gif")
+        );
+        let longue = format!("https://exemple.org/{}", "a".repeat(237));
+        assert_eq!(longue.len(), 257);
+        for mauvaise in ["file:///x.gif", &longue, "", "   "] {
+            assert_eq!(
+                adresse_saisie(mauvaise),
+                Err(ErreurEdition::AdresseInvalide),
+                "{mauvaise:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn reecriture_d_un_pack_sans_defaut_ni_actif() {
+        let home = TempDir::new().unwrap();
+        let h = Some(home.path().as_os_str());
+        dossier(home.path(), "a");
+        let cible = home.path().join("config.toml");
+        let texte = "[personnages.Chara]
+pilote = \"https://exemple.org/p.gif\"
+dort = \"https://exemple.org/d.gif\"
+";
+        fs::write(&cible, texte).unwrap();
+        let avant = valide(texte, h);
+        let mut c = ConfigEditable::lire(&cible, h).unwrap();
+        c.ajouter(&home.path().join("a"), "", h).unwrap();
+        c.ecrire(&cible, h).unwrap();
+        let apres = valide(&fs::read_to_string(&cible).unwrap(), h);
+        assert_eq!(apres.projets_autorises.len(), 1);
+        assert_eq!(apres.personnage, None);
+        assert_eq!(apres.personnages, avant.personnages);
     }
 
     #[test]

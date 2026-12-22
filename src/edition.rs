@@ -5,12 +5,11 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use crate::config::url_valide;
 use crate::dialogues::{
     INVITE_AJOUT, INVITE_CHANGEMENT, Lanceur, QUESTION_ADRESSE, QUESTION_NOM_PERSONNAGE, alerter,
     choisir_dossier, confirmer_retrait, demander_nom, demander_texte,
 };
-use crate::projets::{ConfigEditable, ErreurEdition, nom_dossier};
+use crate::projets::{ConfigEditable, ErreurEdition, adresse_saisie, nom_dossier};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -91,10 +90,13 @@ fn decider<'a>(
                 return None;
             }
             let adresse = demander_texte(lancer, QUESTION_ADRESSE, "")?;
-            if !url_valide(adresse.trim()) {
-                signaler(lancer, action, ErreurEdition::AdresseInvalide);
-                return None;
-            }
+            let adresse = match adresse_saisie(&adresse) {
+                Ok(a) => a,
+                Err(e) => {
+                    signaler(lancer, action, e);
+                    return None;
+                }
+            };
             Some(Decision::AjouterPersonnage(nom, adresse))
         }
     }
@@ -582,7 +584,7 @@ mod tests {
             &Action::AjouterPersonnage,
             &config,
             home,
-            vec![ok("Chara\n"), ok(&format!("{URL_C}\n"))],
+            vec![ok("Chara\n"), ok(&format!("  {URL_C} \n"))],
             |_| {},
         );
         assert!(ecrit);
