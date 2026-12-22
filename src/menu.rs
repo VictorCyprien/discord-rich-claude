@@ -1,4 +1,4 @@
-//! Barre de menus macOS (tray-icon + tao). Voir la spec, sections 8, 14.2 et 15.2.
+//! Barre de menus macOS (tray-icon + tao). Voir la spec, sections 8, 14.2, 15.2 et 16.6.
 //!
 //! La logique pure (entrées, icônes) est testée ; la boucle d'interface, elle, est validée à
 //! la main.
@@ -182,6 +182,41 @@ pub fn lignes_projets(config: &Path, home: Option<&OsStr>) -> LignesProjets {
     }
 }
 
+pub const ID_AUCUN_PERSONNAGE: &str = "personnages:aucun";
+pub const ID_AJOUTER_PERSONNAGE: &str = "personnages:ajouter";
+
+/// Identifiant d'un personnage du sous-menu : `personnages:choisir:<index>`.
+pub fn id_personnage(index: usize) -> String {
+    format!("personnages:choisir:{index}")
+}
+
+/// Inverse de `id_personnage` ; `None` pour tout autre identifiant.
+pub fn lire_id_personnage(id: &str) -> Option<usize> {
+    id.strip_prefix("personnages:choisir:")?.parse().ok()
+}
+
+/// Ce que le sous-menu « Personnage » affiche.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LignesPersonnages {
+    /// Les noms des packs, déjà triés, et le personnage actif (`None` : « Aucun »).
+    Liste {
+        noms: Vec<String>,
+        actif: Option<String>,
+    },
+    /// `config.toml` illisible, invalide ou lien symbolique.
+    Invalide,
+}
+
+pub fn lignes_personnages(config: &Path, home: Option<&OsStr>) -> LignesPersonnages {
+    match ConfigEditable::lire(config, home) {
+        Ok(editable) => LignesPersonnages::Liste {
+            noms: editable.personnages(),
+            actif: editable.personnage_actif().map(String::from),
+        },
+        Err(_) => LignesPersonnages::Invalide,
+    }
+}
+
 #[cfg(feature = "menu")]
 const ID_ALLUMER: &str = "allumer";
 #[cfg(feature = "menu")]
@@ -198,10 +233,12 @@ enum Evt {
     Clic(String),
     /// Clic sur une action d'un projet ; le chemin est résolu au moment du clic.
     ClicProjet(ActionMenu, String),
+    /// Clic dans le sous-menu « Personnage » ; `None` : index périmé, rien à éditer.
+    ClicPersonnage(Option<crate::edition::Action>),
     /// Un changement de mode vient de se terminer : redessiner.
     ModeChange,
-    /// La config a été rechargée : reconstruire le sous-menu « Projets ».
-    ProjetsChanges,
+    /// La config a été rechargée : reconstruire les sous-menus « Projets » et « Personnage ».
+    ConfigChangee,
     /// « Quitter », SIGTERM ou SIGINT.
     Quitter,
 }
@@ -211,6 +248,7 @@ struct Interface {
     tray: tray_icon::TrayIcon,
     lignes: Vec<tray_icon::menu::MenuItem>,
     projets: tray_icon::menu::Submenu,
+    personnages: tray_icon::menu::Submenu,
 }
 
 /// Index d'un projet du sous-menu → son chemin tel qu'écrit dans `config.toml`. Partagé entre
@@ -218,20 +256,13 @@ struct Interface {
 #[cfg(feature = "menu")]
 type CheminsProjets = Arc<std::sync::Mutex<Vec<String>>>;
 
-/// Vide le sous-menu « Projets » puis le remplit et met à jour `chemins`. En cas d'échec la
-/// liste reste vide : d'anciens chemins ne doivent jamais répondre aux nouveaux identifiants.
+/// Index d'un personnage du sous-menu → son nom. Partagé comme `CheminsProjets`.
 #[cfg(feature = "menu")]
-fn remplir_projets(
-    sous_menu: &tray_icon::menu::Submenu,
-    lignes: &LignesProjets,
-    chemins_partages: &CheminsProjets,
-) -> Result<(), &'static str> {
-    use tray_icon::menu::{MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
+type NomsPersonnages = Arc<std::sync::Mutex<Vec<String>>>;
 
-    chemins_partages
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clear();
+#[cfg(feature = "menu")]
+fn vider_sous_menu(sous_menu: &tray_icon::menu::Submenu) -> Result<(), &'static str> {
+    use tray_icon::menu::MenuItemKind;
 
     for item in sous_menu.items() {
         match item {
@@ -243,6 +274,25 @@ fn remplir_projets(
         }
         .map_err(|_| "menu")?;
     }
+    Ok(())
+}
+
+/// Vide le sous-menu « Projets » puis le remplit et met à jour `chemins`. En cas d'échec la
+/// liste reste vide : d'anciens chemins ne doivent jamais répondre aux nouveaux identifiants.
+#[cfg(feature = "menu")]
+fn remplir_projets(
+    sous_menu: &tray_icon::menu::Submenu,
+    lignes: &LignesProjets,
+    chemins_partages: &CheminsProjets,
+) -> Result<(), &'static str> {
+    use tray_icon::menu::{MenuItem, PredefinedMenuItem, Submenu};
+
+    chemins_partages
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+
+    vider_sous_menu(sous_menu)?;
     let mut chemins = Vec::new();
     match lignes {
         LignesProjets::Liste(projets) if !projets.is_empty() => {
@@ -292,6 +342,74 @@ fn remplir_projets(
     Ok(())
 }
 
+/// Vide le sous-menu « Personnage » puis le remplit et met à jour `noms`, vidés d'abord comme
+/// les chemins de `remplir_projets`. Les coches viennent toutes de `lignes`.
+#[cfg(feature = "menu")]
+fn remplir_personnages(
+    sous_menu: &tray_icon::menu::Submenu,
+    lignes: &LignesPersonnages,
+    noms_partages: &NomsPersonnages,
+) -> Result<(), &'static str> {
+    use tray_icon::menu::{CheckMenuItem, MenuItem, PredefinedMenuItem};
+
+    noms_partages
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+
+    vider_sous_menu(sous_menu)?;
+    let mut noms_affiches = Vec::new();
+    match lignes {
+        LignesPersonnages::Liste { noms, actif } => {
+            let aucun =
+                CheckMenuItem::with_id(ID_AUCUN_PERSONNAGE, "Aucun", true, actif.is_none(), None);
+            sous_menu.append(&aucun).map_err(|_| "menu")?;
+            if !noms.is_empty() {
+                sous_menu
+                    .append(&PredefinedMenuItem::separator())
+                    .map_err(|_| "menu")?;
+            }
+            for (index, nom) in noms.iter().enumerate() {
+                let ligne = CheckMenuItem::with_id(
+                    id_personnage(index),
+                    texte_menu(nom),
+                    true,
+                    actif.as_ref() == Some(nom),
+                    None,
+                );
+                sous_menu.append(&ligne).map_err(|_| "menu")?;
+                noms_affiches.push(nom.clone());
+            }
+        }
+        LignesPersonnages::Invalide => sous_menu
+            .append(&MenuItem::new("config.toml invalide", false, None))
+            .map_err(|_| "menu")?,
+    }
+    sous_menu
+        .append(&PredefinedMenuItem::separator())
+        .map_err(|_| "menu")?;
+    sous_menu
+        .append(&MenuItem::with_id(
+            ID_AJOUTER_PERSONNAGE,
+            "Ajouter un personnage…",
+            true,
+            None,
+        ))
+        .map_err(|_| "menu")?;
+    *noms_partages.lock().unwrap_or_else(|e| e.into_inner()) = noms_affiches;
+    Ok(())
+}
+
+/// Reconstruit le sous-menu « Personnage » depuis la config.
+#[cfg(feature = "menu")]
+fn reconstruire_personnages(interface: &Interface, config: &Path, noms: &NomsPersonnages) {
+    let home = std::env::var_os("HOME");
+    let lignes = lignes_personnages(config, home.as_deref());
+    if let Err(genre) = remplir_personnages(&interface.personnages, &lignes, noms) {
+        log::error!("sous-menu Personnage impossible ({genre})");
+    }
+}
+
 /// Remet à `false` le drapeau d'édition, même si l'édition panique.
 #[cfg(feature = "menu")]
 struct FinEdition;
@@ -303,7 +421,7 @@ impl Drop for FinEdition {
     }
 }
 
-/// Une seule édition de projet à la fois : un clic pendant un dialogue est ignoré.
+/// Une seule édition à la fois (projets et personnages) : un clic pendant un dialogue est ignoré.
 #[cfg(feature = "menu")]
 static EDITION_EN_COURS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -350,6 +468,7 @@ fn creer_interface(
     mode: Mode,
     config: &Path,
     chemins: &CheminsProjets,
+    noms: &NomsPersonnages,
 ) -> Result<Interface, &'static str> {
     use crate::bundle::NOM_APP;
     use tray_icon::TrayIconBuilder;
@@ -368,6 +487,12 @@ fn creer_interface(
     let projets = Submenu::new("Projets", true);
     let home = std::env::var_os("HOME");
     remplir_projets(&projets, &lignes_projets(config, home.as_deref()), chemins)?;
+    let personnages = Submenu::new("Personnage", true);
+    remplir_personnages(
+        &personnages,
+        &lignes_personnages(config, home.as_deref()),
+        noms,
+    )?;
     for (entree, id) in entrees(mode).iter().zip(ids) {
         let ligne = match id {
             Some(id) => MenuItem::with_id(id, entree.libelle, entree.active, None),
@@ -377,6 +502,7 @@ fn creer_interface(
             menu.append(&PredefinedMenuItem::separator())
                 .map_err(|_| "menu")?;
             menu.append(&projets).map_err(|_| "menu")?;
+            menu.append(&personnages).map_err(|_| "menu")?;
             menu.append(&PredefinedMenuItem::separator())
                 .map_err(|_| "menu")?;
         }
@@ -396,6 +522,7 @@ fn creer_interface(
         tray,
         lignes,
         projets,
+        personnages,
     })
 }
 
@@ -434,23 +561,38 @@ pub fn lancer_menu(daemon: Arc<Daemon>, en_marche: EnMarche) -> ! {
 
     let chemins: CheminsProjets = Arc::default();
     let chemins_clic = Arc::clone(&chemins);
+    let noms: NomsPersonnages = Arc::default();
+    let noms_clic = Arc::clone(&noms);
     let proxy_menu = Mutex::new(proxy.clone());
-    // Appelé de façon synchrone sur le fil principal : l'index est résolu en chemin ici, avant
-    // qu'une reconstruction du sous-menu en file puisse le décaler.
+    // Appelé de façon synchrone sur le fil principal : l'index est résolu en chemin ou en nom
+    // ici, avant qu'une reconstruction du sous-menu en file puisse le décaler.
     MenuEvent::set_event_handler(Some(move |evenement: MenuEvent| {
-        let evt = match lire_id_projet(&evenement.id.0) {
-            Some((action, index)) => {
-                let chemin = chemins_clic
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .get(index)
-                    .cloned();
-                match chemin {
-                    Some(chemin) => Evt::ClicProjet(action, chemin),
-                    None => return,
-                }
+        let id = evenement.id.0;
+        let evt = if id.starts_with("personnages:") {
+            // Envoyé même sans action : la coche inversée par muda doit être remise.
+            Evt::ClicPersonnage(match id.as_str() {
+                ID_AUCUN_PERSONNAGE => Some(Action::ChoisirPersonnage(None)),
+                ID_AJOUTER_PERSONNAGE => Some(Action::AjouterPersonnage),
+                _ => lire_id_personnage(&id).and_then(|index| {
+                    noms_clic
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get(index)
+                        .map(|nom| Action::ChoisirPersonnage(Some(nom.clone())))
+                }),
+            })
+        } else if let Some((action, index)) = lire_id_projet(&id) {
+            let chemin = chemins_clic
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(index)
+                .cloned();
+            match chemin {
+                Some(chemin) => Evt::ClicProjet(action, chemin),
+                None => return,
             }
-            None => Evt::Clic(evenement.id.0),
+        } else {
+            Evt::Clic(id)
         };
         if let Ok(proxy) = proxy_menu.lock() {
             let _ = proxy.send_event(evt);
@@ -472,15 +614,15 @@ pub fn lancer_menu(daemon: Arc<Daemon>, en_marche: EnMarche) -> ! {
         match evenement {
             // Sur macOS, l'icône se crée dans `Init`, comme le recommande tray-icon.
             Event::NewEvents(StartCause::Init) => {
-                // Rappel installé avant l'interface : un `ProjetsChanges` reçu trop tôt est
+                // Rappel installé avant l'interface : un `ConfigChangee` reçu trop tôt est
                 // ignoré. Il part du fil de contrôle ou d'édition et n'envoie qu'un événement.
-                let proxy_projets = Mutex::new(proxy.clone());
+                let proxy_config = Mutex::new(proxy.clone());
                 daemon.sur_config_changee(Box::new(move || {
-                    if let Ok(proxy) = proxy_projets.lock() {
-                        let _ = proxy.send_event(Evt::ProjetsChanges);
+                    if let Ok(proxy) = proxy_config.lock() {
+                        let _ = proxy.send_event(Evt::ConfigChangee);
                     }
                 }));
-                match creer_interface(daemon.mode(), &daemon.chemin_config(), &chemins) {
+                match creer_interface(daemon.mode(), &daemon.chemin_config(), &chemins, &noms) {
                     Ok(i) => interface = Some(i),
                     Err(genre) => {
                         log::error!("barre de menus impossible ({genre})");
@@ -499,6 +641,14 @@ pub fn lancer_menu(daemon: Arc<Daemon>, en_marche: EnMarche) -> ! {
                     ActionMenu::Retirer => Action::Retirer(chemin),
                 },
             ),
+            Event::UserEvent(Evt::ClicPersonnage(action)) => {
+                if let Some(action) = action {
+                    lancer_edition(&daemon, action);
+                }
+                if let Some(i) = &interface {
+                    reconstruire_personnages(i, &daemon.chemin_config(), &noms);
+                }
+            }
             Event::UserEvent(Evt::Clic(id)) => {
                 if id == ID_AJOUTER {
                     lancer_edition(&daemon, Action::Ajouter);
@@ -526,7 +676,7 @@ pub fn lancer_menu(daemon: Arc<Daemon>, en_marche: EnMarche) -> ! {
                     rafraichir(i, daemon.mode());
                 }
             }
-            Event::UserEvent(Evt::ProjetsChanges) => {
+            Event::UserEvent(Evt::ConfigChangee) => {
                 if let Some(i) = &interface {
                     let home = std::env::var_os("HOME");
                     let lignes = lignes_projets(&daemon.chemin_config(), home.as_deref());
@@ -534,6 +684,7 @@ pub fn lancer_menu(daemon: Arc<Daemon>, en_marche: EnMarche) -> ! {
                         Ok(()) => {}
                         Err(genre) => log::error!("sous-menu Projets impossible ({genre})"),
                     }
+                    reconstruire_personnages(i, &daemon.chemin_config(), &noms);
                 }
             }
             Event::UserEvent(Evt::Quitter) => {
@@ -750,5 +901,93 @@ mod tests {
     fn texte_menu_double_les_esperluettes() {
         assert_eq!(texte_menu("R&D"), "R&&D");
         assert_eq!(texte_menu("a"), "a");
+    }
+
+    #[test]
+    fn id_personnage_aller_retour() {
+        assert_eq!(lire_id_personnage(&id_personnage(7)), Some(7));
+        assert_eq!(id_personnage(7), "personnages:choisir:7");
+    }
+
+    #[test]
+    fn lire_id_personnage_refuse_les_autres_ids() {
+        for id in [
+            "personnages:aucun",
+            "personnages:ajouter",
+            "personnages:choisir:x",
+            "projets:renommer:0",
+            "quitter",
+        ] {
+            assert_eq!(lire_id_personnage(id), None, "{id}");
+        }
+    }
+
+    const DEUX_PACKS: &str = "personnage = \"zoe\"\n\
+        [personnages.zoe]\ndefaut = \"https://exemple.org/zoe.png\"\n\
+        [personnages.Abel]\ndefaut = \"https://exemple.org/abel.png\"\n";
+
+    fn config_avec(contenu: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dossier = tempfile::tempdir().unwrap();
+        let config = dossier.path().join("config.toml");
+        std::fs::write(&config, contenu).unwrap();
+        (dossier, config)
+    }
+
+    fn liste(noms: &[&str], actif: Option<&str>) -> LignesPersonnages {
+        LignesPersonnages::Liste {
+            noms: noms.iter().map(|n| n.to_string()).collect(),
+            actif: actif.map(String::from),
+        }
+    }
+
+    #[test]
+    fn lignes_personnages_triees_et_actif() {
+        let (_dossier, config) = config_avec(DEUX_PACKS);
+        assert_eq!(
+            lignes_personnages(&config, None),
+            liste(&["Abel", "zoe"], Some("zoe"))
+        );
+    }
+
+    #[test]
+    fn lignes_personnages_sans_pack() {
+        let (dossier, config) = config_avec("[projets]\nautorises = []\n");
+        assert_eq!(lignes_personnages(&config, None), liste(&[], None));
+        let absent = dossier.path().join("absent.toml");
+        assert_eq!(lignes_personnages(&absent, None), liste(&[], None));
+    }
+
+    #[test]
+    fn lignes_personnages_config_invalide() {
+        let (dossier, config) = config_avec("ceci n'est pas = [du toml");
+        assert_eq!(
+            lignes_personnages(&config, None),
+            LignesPersonnages::Invalide
+        );
+        // Une config saine derrière un lien symbolique est refusée aussi (spec 16.6).
+        let cible = dossier.path().join("cible.toml");
+        std::fs::write(&cible, DEUX_PACKS).unwrap();
+        let lien = dossier.path().join("lien.toml");
+        std::os::unix::fs::symlink(&cible, &lien).unwrap();
+        assert_eq!(lignes_personnages(&lien, None), LignesPersonnages::Invalide);
+    }
+
+    #[test]
+    fn clic_sans_ecriture_garde_l_actif() {
+        let (_dossier, config) = config_avec(DEUX_PACKS);
+        let mut lanceur = |_: &[&str]| -> std::io::Result<crate::dialogues::Reponse> {
+            panic!("aucun dialogue attendu")
+        };
+        let action = crate::edition::Action::ChoisirPersonnage(Some("zoe".into()));
+        assert!(!crate::edition::editer(
+            &action,
+            &config,
+            None,
+            &mut lanceur
+        ));
+        assert_eq!(
+            lignes_personnages(&config, None),
+            liste(&["Abel", "zoe"], Some("zoe"))
+        );
     }
 }
