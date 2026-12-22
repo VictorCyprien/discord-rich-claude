@@ -11,6 +11,10 @@ use crate::sessions::{Registre, activite_affichee};
 
 pub const PROJET_PRIVE: &str = "Projet privé";
 pub const LIMITE_DISCORD: usize = 128;
+/// Clé d'asset du logo : grande image sans personnage, badge avec (spec 16.5).
+pub const IMAGE_LOGO: &str = "logo";
+/// Texte au survol de la grande image et du badge.
+pub const TEXTE_IMAGE: &str = "Claude Code";
 /// Taille du cache de résolution (`functools.lru_cache(maxsize=128)` en Python).
 const TAILLE_CACHE: usize = 128;
 
@@ -19,8 +23,10 @@ pub struct Carte {
     pub details: String,
     pub state: String,
     pub debut: i64,
-    pub large_image: &'static str,
+    /// Clé d'asset, ou URL de l'image du personnage.
+    pub large_image: String,
     pub large_text: &'static str,
+    pub small_image: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -258,21 +264,27 @@ pub fn construire_carte(
         .iter()
         .map(|s| s.debut)
         .fold(f64::INFINITY, f64::min);
+    let (large_image, small_image) = match config.image_personnage(activite.humeur()) {
+        Some(url) => (url.to_string(), Some(IMAGE_LOGO)),
+        None => (IMAGE_LOGO.to_string(), None),
+    };
     // Discord refuse toute mise à jour dont `details` ou `state` dépasse 128
     // caractères (déconnexion, puis nouvel essai toutes les 15 s).
     Some(Carte {
         details: tronquer(&details),
         state: tronquer(&state),
         debut: debut as i64,
-        large_image: "logo",
-        large_text: "Claude Code",
+        large_image,
+        large_text: TEXTE_IMAGE,
+        small_image,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sessions::Evenement;
+    use crate::config::Pack;
+    use crate::sessions::{Evenement, Humeur};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn ev(nom: &str, sid: &str, t: f64, cwd: Option<&str>, outil: Option<&str>) -> Evenement {
@@ -451,8 +463,9 @@ mod tests {
                 details: "Écrit du code · MonProjet".into(),
                 state: "Opus 5 · 445 k tokens".into(),
                 debut: 1000,
-                large_image: "logo",
+                large_image: "logo".into(),
                 large_text: "Claude Code",
+                small_image: None,
             })
         );
     }
@@ -693,5 +706,71 @@ mod tests {
         assert!(
             construire_carte(&r, &cfg, &Stats::default(), 1000.0 + 6.0 * 60.0, false).is_none()
         );
+    }
+
+    const URL_DEFAUT: &str = "https://exemple.org/defaut.gif";
+    const URL_DORT: &str = "https://exemple.org/dort.gif";
+    const URL_PILOTE: &str = "https://exemple.org/pilote.gif";
+
+    /// Config dont le seul pack est actif.
+    fn avec_personnage(defaut: Option<&str>, humeurs: &[(Humeur, &str)]) -> Config {
+        let pack = Pack {
+            defaut: defaut.map(String::from),
+            humeurs: humeurs
+                .iter()
+                .map(|(h, url)| (*h, url.to_string()))
+                .collect(),
+        };
+        Config {
+            personnage: Some("Chara".into()),
+            personnages: BTreeMap::from([("Chara".into(), pack)]),
+            ..Config::default()
+        }
+    }
+
+    /// Carte d'une session « s1 » qui écrit du code depuis t = 1010.
+    fn carte_en_ecriture(cfg: &Config, maintenant: f64) -> Carte {
+        let mut r = registre(&[("s1", 1000.0, None)]);
+        r.appliquer(&ev("PreToolUse", "s1", 1010.0, None, Some("Edit")));
+        construire_carte(&r, cfg, &Stats::default(), maintenant, false).unwrap()
+    }
+
+    #[test]
+    fn sans_personnage_carte_inchangee() {
+        let carte = carte_en_ecriture(&Config::default(), 1011.0);
+        assert_eq!(carte.large_image, "logo");
+        assert_eq!(carte.large_text, "Claude Code");
+        assert_eq!(carte.small_image, None);
+    }
+
+    #[test]
+    fn personnage_actif_image_de_l_humeur() {
+        let cfg = avec_personnage(Some(URL_DEFAUT), &[(Humeur::Dort, URL_DORT)]);
+        let carte = carte_en_ecriture(&cfg, 1011.0);
+        assert_eq!(carte.large_image, URL_DEFAUT);
+        assert_eq!(carte.small_image, Some("logo"));
+
+        let carte = carte_en_ecriture(&cfg, 1010.0 + cfg.inactif_apres_min * 60.0);
+        assert_eq!(carte.large_image, URL_DORT);
+    }
+
+    #[test]
+    fn sous_agents_donnent_l_humeur_pilote() {
+        let cfg = avec_personnage(Some(URL_DEFAUT), &[(Humeur::Pilote, URL_PILOTE)]);
+        let mut r = registre(&[("s1", 1000.0, None)]);
+        r.appliquer(&Evenement {
+            agent_id: Some("a1".into()),
+            ..ev("SubagentStart", "s1", 1010.0, None, None)
+        });
+        let carte = construire_carte(&r, &cfg, &Stats::default(), 1011.0, false).unwrap();
+        assert_eq!(carte.large_image, URL_PILOTE);
+    }
+
+    #[test]
+    fn humeur_sans_image_carte_inchangee() {
+        let cfg = avec_personnage(None, &[(Humeur::Dort, URL_DORT)]);
+        let carte = carte_en_ecriture(&cfg, 1011.0);
+        assert_eq!(carte.large_image, "logo");
+        assert_eq!(carte.small_image, None);
     }
 }

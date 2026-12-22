@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::carte::Carte;
+use crate::carte::{Carte, TEXTE_IMAGE};
 
 /// Discord documente « one update per 15 seconds » ; au-delà, la présence peut
 /// être vidée au lieu d'être mise en file (discord-api-docs#668).
@@ -295,12 +295,16 @@ impl ClientDiscord for ClientIpc {
     }
 
     fn publier(&mut self, carte: &Carte) -> Result<(), ErreurDiscord> {
-        let activite = json!({
+        let mut activite = json!({
             "details": carte.details,
             "state": carte.state,
             "timestamps": {"start": carte.debut},
             "assets": {"large_image": carte.large_image, "large_text": carte.large_text},
         });
+        if let Some(cle) = carte.small_image {
+            activite["assets"]["small_image"] = json!(cle);
+            activite["assets"]["small_text"] = json!(TEXTE_IMAGE);
+        }
         self.set_activity(json!({"pid": std::process::id(), "activity": activite}))
     }
 
@@ -366,8 +370,9 @@ mod tests {
             details: details.to_string(),
             state: "Opus 5 · 1 k tokens".to_string(),
             debut: 0,
-            large_image: "logo",
+            large_image: "logo".into(),
             large_text: "Claude Code",
+            small_image: None,
         }
     }
 
@@ -508,6 +513,18 @@ mod tests {
         p.soumettre(Some(&carte("A")), Some("42"));
         assert_eq!(contenu(&journal), ["connecter:42", "publier:A"]);
         assert!(p.connecte());
+    }
+
+    #[test]
+    fn image_differente_est_republiee() {
+        let (journal, h) = (Journal::default(), Horloge::default());
+        let mut p = presence_avec(&journal, &h, Options::default(), 15.0);
+        p.soumettre(Some(&carte("A")), Some("42"));
+        h.regler(100.0);
+        let mut autre = carte("A");
+        autre.large_image = "https://exemple.org/a.gif".into();
+        p.soumettre(Some(&autre), Some("42"));
+        assert_eq!(compte(&journal, "publier:A"), 2);
     }
 
     #[test]
@@ -893,6 +910,28 @@ mod tests {
         assert_eq!(activite["timestamps"]["start"], 1234);
         assert_eq!(activite["assets"]["large_image"], "logo");
         assert_eq!(activite["assets"]["large_text"], "Claude Code");
+        assert_eq!(activite["assets"].as_object().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn publier_avec_badge() {
+        let (_d, chemin, fil) = faux_discord(|mut flux| {
+            let _ = lire_trame(&mut flux);
+            ecrire_trame(&mut flux, 1, &ready());
+            let trame = lire_trame(&mut flux);
+            ecrire_trame(&mut flux, 1, &json!({"cmd": "SET_ACTIVITY", "evt": null}));
+            trame
+        });
+        let mut c = client_connecte(chemin);
+        let mut a = carte("A");
+        a.large_image = "https://exemple.org/a.gif".into();
+        a.small_image = Some("logo");
+        assert_eq!(c.publier(&a), Ok(()));
+        let (_, json) = fil.join().unwrap();
+        let assets = &json["args"]["activity"]["assets"];
+        assert_eq!(assets["large_image"], "https://exemple.org/a.gif");
+        assert_eq!(assets["small_image"], "logo");
+        assert_eq!(assets["small_text"], "Claude Code");
     }
 
     #[test]
