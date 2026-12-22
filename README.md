@@ -122,7 +122,7 @@ Il y a cinq humeurs, déduites de l'activité affichée :
 
 Un pack a au moins une clé parmi ces cinq et `defaut`. Une humeur sans image prend `defaut` ; sans `defaut`, la carte est celle sans personnage. Toute autre clé dans un pack rend la config invalide.
 
-Le nom d'un pack fait de 1 à 32 caractères, sans caractère de contrôle, sans espace au début ni à la fin. S'il contient une espace, un point ou un caractère spécial, mets-le entre guillemets dans le fichier : `[personnages."Mon perso"]`.
+Le nom d'un pack fait de 1 à 32 caractères, sans caractère de contrôle, sans espace au début ni à la fin. S'il contient une espace, un point, un accent ou un autre caractère spécial, mets-le entre guillemets dans le fichier : `[personnages."Mon perso"]`.
 
 L'image doit être en ligne, à une adresse publique : `https://` suivi d'une lettre ou d'un chiffre, sans `@` avant le premier `/`, `?` ou `#` (donc sans identifiant dans l'adresse), 256 caractères au plus, sans espace ni accent. Ce n'est jamais un fichier local : ce sont les serveurs de Discord qui la chargent. Pour obtenir cette adresse, copie celle d'une image déjà en ligne, ou dépose la tienne dans un dépôt public et copie l'adresse directe du fichier (sur GitHub, celle en `raw.githubusercontent.com`). Elle est visible de qui voit la carte. Une adresse morte donne une image cassée, et le daemon ne peut pas le savoir.
 

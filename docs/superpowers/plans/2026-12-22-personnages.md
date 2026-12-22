@@ -264,7 +264,7 @@
 - [ ] **Étape 1 : README.** Section « Personnages » : l'exemple de config de la spec 16.4 ; les cinq humeurs et leurs activités (table de 16.3) ; l'image doit être en ligne à une adresse `https` publique de 256 caractères au plus, jamais un fichier local ; deux façons d'obtenir l'adresse (copier celle d'une image déjà en ligne, ou déposer la sienne dans un dépôt public) ; l'adresse est visible de qui voit la carte ; une faute dans un pack éteint la carte jusqu'à correction ; le badge ne paraît que si l'asset `logo` existe dans le Developer Portal.
 - [ ] **Étape 2 : CLAUDE.md.** Structure à jour, et la règle : « Personnages : une URL de pack est publique et part sur Discord telle quelle ; ni nom de pack ni URL dans le journal ; aucune image dans le dépôt. »
 - [ ] **Étape 3 : vérification complète**, puis commit `docs: personnages dans le README et CLAUDE.md`.
-- [ ] **Étape 4 : preuve en vrai, par Victor.** Arrêt : cette étape attend Victor, personne ne la joue à sa place. Il quitte l'app installée (« Quitter »), puis lance `DRC_LOG=DEBUG cargo run -- run` depuis la branche.
+- [x] **Étape 4 : preuve en vrai, par Victor.** Arrêt : cette étape attend Victor, personne ne la joue à sa place. Il quitte l'app installée (« Quitter »), puis lance `DRC_LOG=DEBUG cargo run -- run` depuis la branche.
   1. « Personnage ▸ Ajouter un personnage… » : un nom, une adresse de GIF. L'image paraît sur sa carte Discord, la coche est sur le nouveau nom.
   2. À la main dans `config.toml` : ajouter `dort = "<autre adresse>"` au pack. Après le délai d'inactivité, l'image change.
   3. Clic sur la ligne déjà cochée : la coche reste. Clic sur « Aucun » : la carte revient au logo, sans badge.
@@ -272,6 +272,7 @@
   5. Une faute dans le pack (clé `dor`) : la carte disparaît, le menu dit « config.toml invalide », le journal ne cite ni le nom ni l'adresse.
   6. Retirer à la main un pack (pas le pack actif) de `config.toml`, puis, avant 30 secondes, cliquer sa ligne dans le menu : rien n'est écrit, aucune alerte, la ligne disparaît.
   7. Ouvrir « Ajouter un personnage… », laisser le dialogue ouvert, cliquer un autre personnage : rien ne change, la coche reste sur le personnage de la config.
+  Preuve faite par Victor le 2026-12-22 : les sept gestes passent. Dans ces gestes, « coche » désigne le ✓ du menu, pas le badge de la carte : ce badge reste absent tant que l'application Discord n'a pas d'asset `logo` (spec 16.2, point 7). Remarque relevée : le champ d'adresse du dialogue ne montre qu'une partie d'une adresse longue, qui est pourtant enregistrée en entier.
 
 ## Après les tâches
 
