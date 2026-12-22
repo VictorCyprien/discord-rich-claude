@@ -15,20 +15,20 @@ Le projet reste en français (code, tests, libellés, commits) : ne rien traduir
 `src/` (une crate : lib `discord_rich_claude` et binaire `discord-rich-claude`) :
 
 - `chemins` : emplacements disque, commande de hook.
-- `sessions` : état des sessions (pur).
+- `sessions` : état des sessions, activités et humeurs (pur).
 - `carte` : construction de la carte (pur).
 - `tokens` : lecture des transcripts.
-- `config` : `config.toml`, relu quand il change.
+- `config` : `config.toml` (dont les packs de personnage), relu quand il change.
 - `serveur` : socket Unix, HTTP minimal, filtrage.
 - `presence` : Discord, avec un client IPC écrit à la main.
 - `journal` : `daemon.log` avec rotation, hook de panique.
 - `daemon` : assemblage, états Allumé, En pause, Arrêté.
 - `installation` : hooks de `settings.json`, LaunchAgent.
 - `bundle` : app `~/Applications/Clauderune.app` (icône embarquée), signature ad hoc, lien de commande, retrait de l'ancienne `Discord Rich Claude.app`.
-- `projets` : config éditable, réécriture de `config.toml`.
+- `projets` : config éditable (liste blanche, personnages), réécriture de `config.toml`.
 - `dialogues` : dialogues `osascript`.
 - `edition` : enchaînement d'une édition (dialogues, puis écriture).
-- `menu` : barre de menus (tray-icon, tao).
+- `menu` : barre de menus (tray-icon, tao), sous-menus « Projets » et « Personnage ».
 - `cli` : ligne de commande.
 - `aides_tests.rs` : aides des tests unitaires de la lib (`cfg(test)`).
 
@@ -40,6 +40,7 @@ Le projet reste en français (code, tests, libellés, commits) : ne rien traduir
 
 - Confidentialité : `serveur.filtrer` ne garde qu'une liste fermée de champs (`session_id`, `cwd`, `hook_event_name`, `tool_name`, `agent_id`, `transcript_path`, l'en-tête `X-Claude-Pid`). N'en ajouter un qu'avec une décision écrite dans la spec. Jamais de prompt, de `tool_input`, de chemin de fichier édité dans un log ou sur Discord.
 - Liste blanche des projets : refus par défaut, comparaison de chemins résolus, jamais de nom de dossier seul.
+- Personnages : une URL de pack est publique et part sur Discord telle quelle ; ni nom de pack ni URL dans le journal ; aucune image dans le dépôt.
 - Aucun accès réseau. Dépendances : liste fermée de crates : serde, serde_json (preserve_order), indexmap, toml, chrono, similar, libc, log, tray-icon, tao, ctrlc ; tempfile en dev. Aucune autre sans décision écrite.
 - `sessions` reste sans entrée-sortie ; `carte` aussi, sauf une résolution de chemin mise en cache par dossier (`nom_projet` : le volume qui porte un projet peut être mal monté, un `resoudre_cwd` non mis en cache bloquerait la boucle carte à 1 s).
 - Discord est mocké dans les tests (faux client, faux Discord IPC), le socket et `curl` sont réels.

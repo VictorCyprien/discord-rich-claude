@@ -12,6 +12,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use crate::chemins::resoudre;
+use crate::sessions::Humeur;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
@@ -22,6 +23,34 @@ pub struct Config {
     pub projets_autorises: Vec<PathBuf>,
     /// Alias d'affichage : clé = chemin autorisé résolu.
     pub alias: BTreeMap<PathBuf, String>,
+    /// Nom du pack actif, toujours une clé de `personnages` (spec 16.4).
+    pub personnage: Option<String>,
+    pub personnages: BTreeMap<String, Pack>,
+}
+
+/// Images d'un personnage, une URL par humeur.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pack {
+    pub defaut: Option<String>,
+    pub humeurs: BTreeMap<Humeur, String>,
+}
+
+impl Pack {
+    pub fn image(&self, humeur: Humeur) -> Option<&str> {
+        self.humeurs
+            .get(&humeur)
+            .or(self.defaut.as_ref())
+            .map(String::as_str)
+    }
+}
+
+impl Config {
+    /// Image du pack actif pour `humeur`, `None` sans personnage.
+    pub fn image_personnage(&self, humeur: Humeur) -> Option<&str> {
+        self.personnages
+            .get(self.personnage.as_ref()?)?
+            .image(humeur)
+    }
 }
 
 impl Default for Config {
@@ -33,6 +62,8 @@ impl Default for Config {
             rotation_s: 20.0,
             projets_autorises: Vec::new(),
             alias: BTreeMap::new(),
+            personnage: None,
+            personnages: BTreeMap::new(),
         }
     }
 }
@@ -151,6 +182,14 @@ pub(crate) fn valider(brut: &toml::Table, home: Option<&OsStr>) -> Result<Config
             Some(_) => return Err("projets.alias doit être une table".to_string()),
         }
     }
+    let personnages = valider_personnages(brut.get("personnages"))?;
+    let personnage = match brut.get("personnage") {
+        None => None,
+        Some(toml::Value::String(s)) if s.is_empty() => None,
+        Some(toml::Value::String(s)) if personnages.contains_key(s) => Some(s.clone()),
+        Some(toml::Value::String(_)) => return Err("personnage inconnu".to_string()),
+        Some(_) => return Err("personnage doit être un texte".to_string()),
+    };
     Ok(Config {
         client_id,
         inactif_apres_min: borne(
@@ -170,7 +209,62 @@ pub(crate) fn valider(brut: &toml::Table, home: Option<&OsStr>) -> Result<Config
         rotation_s: borne(brut.get("rotation_s"), 20.0, "rotation_s", 5.0, 3600.0)?,
         projets_autorises: chemins,
         alias,
+        personnage,
+        personnages,
     })
+}
+
+/// Longueur maximale d'une URL d'image, en caractères.
+pub const URL_MAX: usize = 256;
+
+/// `https://` suivi d'une lettre ou d'un chiffre, sans `@` avant le premier
+/// `/`, `?` ou `#` (pas d'identifiant dans une adresse publique), au plus
+/// `URL_MAX` caractères, ASCII imprimable sans espace : rien d'autre ne part à
+/// Discord.
+pub fn url_valide(url: &str) -> bool {
+    url.strip_prefix("https://").is_some_and(|reste| {
+        let autorite = reste.split(['/', '?', '#']).next().unwrap_or_default();
+        reste.starts_with(|c: char| c.is_ascii_alphanumeric()) && !autorite.contains('@')
+    }) && url.chars().count() <= URL_MAX
+        && url.chars().all(|c| ('!'..='~').contains(&c))
+}
+
+/// Tous les packs sont validés, même inactifs. Les messages ne citent ni nom
+/// ni URL : ils vont au journal.
+fn valider_personnages(valeur: Option<&toml::Value>) -> Result<BTreeMap<String, Pack>, String> {
+    let table = match valeur {
+        None => return Ok(BTreeMap::new()),
+        Some(toml::Value::Table(t)) => t,
+        Some(_) => return Err("[personnages] doit être une table".to_string()),
+    };
+    let pack_invalide = || "pack de personnage invalide".to_string();
+    let mut packs = BTreeMap::new();
+    for (nom, valeur) in table {
+        let cles = valeur
+            .as_table()
+            .filter(|cles| alias_valide(nom) && !cles.is_empty())
+            .ok_or_else(pack_invalide)?;
+        let mut pack = Pack::default();
+        for (cle, valeur) in cles {
+            let humeur = Humeur::TOUTES.into_iter().find(|h| h.cle() == cle);
+            if humeur.is_none() && cle != "defaut" {
+                return Err(pack_invalide());
+            }
+            let url = valeur
+                .as_str()
+                .filter(|u| url_valide(u))
+                .ok_or("URL de personnage invalide")?
+                .to_string();
+            match humeur {
+                Some(h) => {
+                    pack.humeurs.insert(h, url);
+                }
+                None => pack.defaut = Some(url),
+            }
+        }
+        packs.insert(nom.clone(), pack);
+    }
+    Ok(packs)
 }
 
 /// Longueur maximale d'un alias, en caractères.
@@ -413,6 +507,7 @@ mod tests {
                 rotation_s: 30.0,
                 projets_autorises: vec![projet.canonicalize().unwrap()],
                 alias: BTreeMap::new(),
+                ..Config::default()
             }
         );
     }
@@ -871,5 +966,149 @@ mod tests {
         let (_t, d) = dossier();
         let t = table("[projets]\nautorises = []\n");
         assert!(valider(&t, Some(d.as_os_str())).unwrap().alias.is_empty());
+    }
+
+    fn lire(texte: &str) -> Result<Config, String> {
+        valider(&texte.parse::<toml::Table>().unwrap(), None)
+    }
+
+    #[test]
+    fn pack_lu() {
+        let c = lire(
+            r#"
+            personnage = "Chara"
+
+            [personnages.Chara]
+            defaut = "https://exemple.org/chara.gif"
+            pilote = "https://exemple.org/chara-pilote.gif"
+            dort   = "https://exemple.org/chara-dort.gif"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(c.personnage.as_deref(), Some("Chara"));
+        assert_eq!(
+            c.image_personnage(Humeur::Pilote),
+            Some("https://exemple.org/chara-pilote.gif")
+        );
+        assert_eq!(
+            c.image_personnage(Humeur::Construit),
+            Some("https://exemple.org/chara.gif")
+        );
+    }
+
+    #[test]
+    fn humeur_sans_image_ni_defaut() {
+        let c = lire(
+            "personnage = \"Chara\"\n[personnages.Chara]\ndort = \"https://exemple.org/dort.gif\"\n",
+        )
+        .unwrap();
+        assert_eq!(c.image_personnage(Humeur::Attend), None);
+        assert_eq!(
+            c.image_personnage(Humeur::Dort),
+            Some("https://exemple.org/dort.gif")
+        );
+    }
+
+    #[test]
+    fn sans_personnage_aucune_image() {
+        let packs = "[personnages.Chara]\ndefaut = \"https://exemple.org/chara.gif\"\n";
+        for tete in ["", "personnage = \"\"\n"] {
+            let c = lire(&format!("{tete}{packs}")).unwrap();
+            assert_eq!(c.personnage, None);
+            assert_eq!(c.personnages.len(), 1);
+            for h in Humeur::TOUTES {
+                assert_eq!(c.image_personnage(h), None);
+            }
+        }
+    }
+
+    #[test]
+    fn personnage_inconnu_refuse_tout() {
+        let texte =
+            "personnage = \"chara\"\n[personnages.Chara]\ndefaut = \"https://exemple.org/c.gif\"\n";
+        assert_eq!(lire(texte), Err("personnage inconnu".to_string()));
+    }
+
+    #[test]
+    fn pack_hors_regles_refuse_tout() {
+        let u = "\"https://exemple.org/x.gif\"";
+        let invalide = "pack de personnage invalide";
+        let cas = [
+            ("[personnages.X]\n".to_string(), invalide),
+            (format!("[personnages.X]\nreflechi = {u}\n"), invalide),
+            (format!("[personnages]\nX = {u}\n"), invalide),
+            (format!("[personnages.\" X\"]\ndefaut = {u}\n"), invalide),
+            (
+                format!("[personnages.{}]\ndefaut = {u}\n", "x".repeat(33)),
+                invalide,
+            ),
+            (
+                "personnages = \"x\"\n".to_string(),
+                "[personnages] doit être une table",
+            ),
+            (
+                "personnage = 3\n".to_string(),
+                "personnage doit être un texte",
+            ),
+        ];
+        for (texte, message) in cas {
+            assert_eq!(lire(&texte), Err(message.to_string()), "{texte}");
+        }
+    }
+
+    #[test]
+    fn url_valide_cas() {
+        let longue = |n: usize| format!("https://{}", "a".repeat(n - "https://".len()));
+        assert!(url_valide("https://a"));
+        assert!(url_valide(&longue(256)));
+        for acceptee in [
+            "https://1a.exemple.org/x.gif",
+            "https://a.b:8080/c.gif",
+            "https://a.b/c@d.gif",
+            "https://a.b/c?d=e@f",
+        ] {
+            assert!(url_valide(acceptee), "{acceptee:?}");
+        }
+        for refusee in [
+            "",
+            "https://",
+            "https:///x.gif",
+            "http://a.b/c.gif",
+            "file:///tmp/a.gif",
+            &longue(257),
+            "https://a.b/c d.gif",
+            "https://a.b/é.gif",
+            "https://a.b/c\n",
+            "https://?x",
+            "https://#x",
+            "https://:80/a.gif",
+            "https://@",
+            "https://a@",
+            "https://nom:motdepasse@hote/a.gif",
+            "https://nom@hote",
+            "https://.a.b/c.gif",
+            "https://-a.b/c.gif",
+        ] {
+            assert!(!url_valide(refusee), "{refusee:?}");
+        }
+    }
+
+    #[test]
+    fn url_hors_regles_refuse_tout() {
+        for valeur in ["42", "\"http://a.b/c.gif\""] {
+            assert_eq!(
+                lire(&format!("[personnages.X]\ndefaut = {valeur}\n")),
+                Err("URL de personnage invalide".to_string()),
+                "{valeur}"
+            );
+        }
+    }
+
+    #[test]
+    fn messages_d_erreur_sans_nom_ni_url() {
+        let e = lire("[personnages.Secret]\ndefaut = \"http://prive.exemple.org/x.gif\"\n")
+            .unwrap_err();
+        assert!(!e.contains("Secret"), "{e}");
+        assert!(!e.contains("prive"), "{e}");
     }
 }

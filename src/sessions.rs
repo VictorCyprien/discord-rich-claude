@@ -3,20 +3,92 @@
 
 use indexmap::IndexMap;
 
-pub const REFLECHIT: &str = "Réfléchit";
-pub const ATTEND_REPONSE: &str = "Attend ta réponse";
-pub const ATTEND_VALIDATION: &str = "Attend ta validation";
-pub const INACTIF: &str = "Inactif";
-pub const TRAVAILLE: &str = "Travaille";
+/// Humeur de Claude, déduite de l'activité affichée (spec 16.3). Liste fermée.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Humeur {
+    Reflechit,
+    Construit,
+    Pilote,
+    Attend,
+    Dort,
+}
 
-pub fn libelle_outil(tool_name: Option<&str>) -> &'static str {
+impl Humeur {
+    pub const TOUTES: [Humeur; 5] = [
+        Humeur::Reflechit,
+        Humeur::Construit,
+        Humeur::Pilote,
+        Humeur::Attend,
+        Humeur::Dort,
+    ];
+
+    pub fn cle(self) -> &'static str {
+        match self {
+            Humeur::Reflechit => "reflechit",
+            Humeur::Construit => "construit",
+            Humeur::Pilote => "pilote",
+            Humeur::Attend => "attend",
+            Humeur::Dort => "dort",
+        }
+    }
+}
+
+/// Activité d'une session (spec 4.3). `PiloteSousAgents` et `Inactif` ne sont
+/// jamais stockés : `activite_affichee` les déduit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Activite {
+    Reflechit,
+    AttendReponse,
+    AttendValidation,
+    Travaille,
+    EcritCode,
+    LanceCommande,
+    LitCode,
+    ChercheWeb,
+    PiloteDesSousAgents,
+    PiloteSousAgents(usize),
+    Inactif,
+}
+
+impl Activite {
+    pub fn libelle(self) -> String {
+        match self {
+            Activite::Reflechit => "Réfléchit".to_string(),
+            Activite::AttendReponse => "Attend ta réponse".to_string(),
+            Activite::AttendValidation => "Attend ta validation".to_string(),
+            Activite::Travaille => "Travaille".to_string(),
+            Activite::EcritCode => "Écrit du code".to_string(),
+            Activite::LanceCommande => "Lance une commande".to_string(),
+            Activite::LitCode => "Lit le code".to_string(),
+            Activite::ChercheWeb => "Cherche sur le web".to_string(),
+            Activite::PiloteDesSousAgents => "Pilote des sous-agents".to_string(),
+            Activite::PiloteSousAgents(1) => "Pilote 1 sous-agent".to_string(),
+            Activite::PiloteSousAgents(n) => format!("Pilote {n} sous-agents"),
+            Activite::Inactif => "Inactif".to_string(),
+        }
+    }
+
+    pub fn humeur(self) -> Humeur {
+        match self {
+            Activite::Reflechit | Activite::LitCode | Activite::ChercheWeb => Humeur::Reflechit,
+            Activite::Travaille | Activite::EcritCode | Activite::LanceCommande => {
+                Humeur::Construit
+            }
+            Activite::PiloteDesSousAgents | Activite::PiloteSousAgents(_) => Humeur::Pilote,
+            Activite::AttendReponse | Activite::AttendValidation => Humeur::Attend,
+            Activite::Inactif => Humeur::Dort,
+        }
+    }
+}
+
+pub fn activite_outil(tool_name: Option<&str>) -> Activite {
     match tool_name.unwrap_or("") {
-        "Edit" | "Write" | "NotebookEdit" => "Écrit du code",
-        "Bash" => "Lance une commande",
-        "Read" | "Grep" | "Glob" => "Lit le code",
-        "WebSearch" | "WebFetch" => "Cherche sur le web",
-        "Agent" => "Pilote des sous-agents",
-        _ => TRAVAILLE,
+        "Edit" | "Write" | "NotebookEdit" => Activite::EcritCode,
+        "Bash" => Activite::LanceCommande,
+        "Read" | "Grep" | "Glob" => Activite::LitCode,
+        "WebSearch" | "WebFetch" => Activite::ChercheWeb,
+        "Agent" => Activite::PiloteDesSousAgents,
+        _ => Activite::Travaille,
     }
 }
 
@@ -37,21 +109,20 @@ pub struct Session {
     pub session_id: String,
     pub debut: f64,
     pub dernier_evenement: f64,
-    pub activite: String,
+    pub activite: Activite,
     pub cwd: Option<String>,
     pub transcript_path: Option<String>,
     pub pid: Option<i32>,
     pub sous_agents: IndexMap<String, f64>,
 }
 
-pub fn activite_affichee(s: &Session, maintenant: f64, inactif_apres_s: f64) -> String {
+pub fn activite_affichee(s: &Session, maintenant: f64, inactif_apres_s: f64) -> Activite {
     if maintenant - s.dernier_evenement >= inactif_apres_s {
-        return INACTIF.to_string();
+        return Activite::Inactif;
     }
     match s.sous_agents.len() {
-        0 => s.activite.clone(),
-        1 => "Pilote 1 sous-agent".to_string(),
-        n => format!("Pilote {n} sous-agents"),
+        0 => s.activite,
+        n => Activite::PiloteSousAgents(n),
     }
 }
 
@@ -82,7 +153,7 @@ impl Registre {
                 session_id: ev.session_id.clone(),
                 debut: ev.recu_a,
                 dernier_evenement: ev.recu_a,
-                activite: TRAVAILLE.to_string(),
+                activite: Activite::Travaille,
                 cwd: None,
                 transcript_path: None,
                 pid: None,
@@ -110,10 +181,10 @@ impl Registre {
             s.transcript_path = Some(t.clone());
         }
         match ev.nom.as_str() {
-            "SessionStart" | "Stop" => s.activite = ATTEND_REPONSE.to_string(),
-            "UserPromptSubmit" => s.activite = REFLECHIT.to_string(),
-            "PreToolUse" => s.activite = libelle_outil(ev.tool_name.as_deref()).to_string(),
-            "PermissionRequest" => s.activite = ATTEND_VALIDATION.to_string(),
+            "SessionStart" | "Stop" => s.activite = Activite::AttendReponse,
+            "UserPromptSubmit" => s.activite = Activite::Reflechit,
+            "PreToolUse" => s.activite = activite_outil(ev.tool_name.as_deref()),
+            "PermissionRequest" => s.activite = Activite::AttendValidation,
             _ => {}
         }
     }
@@ -194,6 +265,60 @@ mod tests {
     }
 
     #[test]
+    fn chaque_activite_a_son_libelle_et_son_humeur() {
+        use Activite as A;
+        use Humeur as H;
+        let cas = [
+            (A::Inactif, "Inactif", H::Dort),
+            (A::PiloteSousAgents(1), "Pilote 1 sous-agent", H::Pilote),
+            (A::PiloteSousAgents(3), "Pilote 3 sous-agents", H::Pilote),
+            (A::PiloteDesSousAgents, "Pilote des sous-agents", H::Pilote),
+            (A::AttendValidation, "Attend ta validation", H::Attend),
+            (A::AttendReponse, "Attend ta réponse", H::Attend),
+            (A::Reflechit, "Réfléchit", H::Reflechit),
+            (A::LitCode, "Lit le code", H::Reflechit),
+            (A::ChercheWeb, "Cherche sur le web", H::Reflechit),
+            (A::EcritCode, "Écrit du code", H::Construit),
+            (A::LanceCommande, "Lance une commande", H::Construit),
+            (A::Travaille, "Travaille", H::Construit),
+        ];
+        for (a, libelle, humeur) in cas {
+            assert_eq!(a.libelle(), libelle, "{a:?}");
+            assert_eq!(a.humeur(), humeur, "{a:?}");
+        }
+    }
+
+    #[test]
+    fn cles_des_humeurs() {
+        assert_eq!(
+            Humeur::TOUTES.map(Humeur::cle),
+            ["reflechit", "construit", "pilote", "attend", "dort"]
+        );
+    }
+
+    #[test]
+    fn activite_outil_par_outil() {
+        use Activite as A;
+        let cas = [
+            (Some("Edit"), A::EcritCode),
+            (Some("Write"), A::EcritCode),
+            (Some("NotebookEdit"), A::EcritCode),
+            (Some("Bash"), A::LanceCommande),
+            (Some("Read"), A::LitCode),
+            (Some("Grep"), A::LitCode),
+            (Some("Glob"), A::LitCode),
+            (Some("WebSearch"), A::ChercheWeb),
+            (Some("WebFetch"), A::ChercheWeb),
+            (Some("Agent"), A::PiloteDesSousAgents),
+            (Some("mcp__x__y"), A::Travaille),
+            (None, A::Travaille),
+        ];
+        for (outil, attendu) in cas {
+            assert_eq!(activite_outil(outil), attendu, "{outil:?}");
+        }
+    }
+
+    #[test]
     fn test_session_start_cree_une_session_qui_attend() {
         let mut r = Registre::default();
         r.appliquer(&Evenement {
@@ -207,13 +332,16 @@ mod tests {
         assert_eq!(s.cwd.as_deref(), Some("/p"));
         assert_eq!(s.transcript_path.as_deref(), Some("/t.jsonl"));
         assert_eq!(s.pid, Some(42));
-        assert_eq!(activite_affichee(s, 100.0, INACTIF_S), ATTEND_REPONSE);
+        assert_eq!(
+            activite_affichee(s, 100.0, INACTIF_S).libelle(),
+            "Attend ta réponse"
+        );
     }
 
     #[test]
     fn test_evenements_du_fil_principal() {
         let cas: Vec<(&str, Option<&str>, &str)> = vec![
-            ("UserPromptSubmit", None, REFLECHIT),
+            ("UserPromptSubmit", None, "Réfléchit"),
             ("PreToolUse", Some("Edit"), "Écrit du code"),
             ("PreToolUse", Some("Write"), "Écrit du code"),
             ("PreToolUse", Some("NotebookEdit"), "Écrit du code"),
@@ -224,16 +352,16 @@ mod tests {
             ("PreToolUse", Some("WebSearch"), "Cherche sur le web"),
             ("PreToolUse", Some("WebFetch"), "Cherche sur le web"),
             ("PreToolUse", Some("Agent"), "Pilote des sous-agents"),
-            ("PreToolUse", Some("mcp__plane__list_issues"), TRAVAILLE),
-            ("PreToolUse", None, TRAVAILLE),
-            ("PermissionRequest", Some("Bash"), ATTEND_VALIDATION),
-            ("Stop", None, ATTEND_REPONSE),
+            ("PreToolUse", Some("mcp__plane__list_issues"), "Travaille"),
+            ("PreToolUse", None, "Travaille"),
+            ("PermissionRequest", Some("Bash"), "Attend ta validation"),
+            ("Stop", None, "Attend ta réponse"),
         ];
         for (nom, o, attendu) in cas {
             let mut r = registre_demarre();
             r.appliquer(&outil(nom, 1.0, o));
             assert_eq!(
-                activite_affichee(&r.sessions["s1"], 1.0, INACTIF_S),
+                activite_affichee(&r.sessions["s1"], 1.0, INACTIF_S).libelle(),
                 attendu,
                 "{nom} {o:?}"
             );
@@ -260,7 +388,10 @@ mod tests {
         r.appliquer(&outil("PreToolUse", 50.0, Some("Bash")));
         let s = &r.sessions["s1"];
         assert_eq!(s.debut, 50.0);
-        assert_eq!(activite_affichee(s, 50.0, INACTIF_S), "Lance une commande");
+        assert_eq!(
+            activite_affichee(s, 50.0, INACTIF_S).libelle(),
+            "Lance une commande"
+        );
     }
 
     #[test]
@@ -277,18 +408,18 @@ mod tests {
         r.appliquer(&agent("SubagentStart", 2.0, "a2"));
         r.appliquer(&ev("Stop", 3.0)); // arrière-plan : le fil principal a fini son tour
         assert_eq!(
-            activite_affichee(&r.sessions["s1"], 3.0, INACTIF_S),
+            activite_affichee(&r.sessions["s1"], 3.0, INACTIF_S).libelle(),
             "Pilote 2 sous-agents"
         );
         r.appliquer(&agent("SubagentStop", 4.0, "a1"));
         assert_eq!(
-            activite_affichee(&r.sessions["s1"], 4.0, INACTIF_S),
+            activite_affichee(&r.sessions["s1"], 4.0, INACTIF_S).libelle(),
             "Pilote 1 sous-agent"
         );
         r.appliquer(&agent("SubagentStop", 5.0, "a2"));
         assert_eq!(
-            activite_affichee(&r.sessions["s1"], 5.0, INACTIF_S),
-            ATTEND_REPONSE
+            activite_affichee(&r.sessions["s1"], 5.0, INACTIF_S).libelle(),
+            "Attend ta réponse"
         );
     }
 
@@ -309,7 +440,7 @@ mod tests {
             ..ev("PreToolUse", 2.0)
         });
         let s = &r.sessions["s1"];
-        assert_eq!(s.activite, ATTEND_REPONSE);
+        assert_eq!(s.activite.libelle(), "Attend ta réponse");
         assert_eq!(s.cwd.as_deref(), Some("/p"));
         assert_eq!(s.transcript_path.as_deref(), Some("/t.jsonl"));
         assert!(s.sous_agents.contains_key("a1")); // reconstruit sans SubagentStart
@@ -321,10 +452,10 @@ mod tests {
         r.appliquer(&agent("SubagentStart", 0.0, "a1"));
         let s = &r.sessions["s1"];
         assert_eq!(
-            activite_affichee(s, 599.0, INACTIF_S),
+            activite_affichee(s, 599.0, INACTIF_S).libelle(),
             "Pilote 1 sous-agent"
         );
-        assert_eq!(activite_affichee(s, 600.0, INACTIF_S), INACTIF);
+        assert_eq!(activite_affichee(s, 600.0, INACTIF_S).libelle(), "Inactif");
     }
 
     #[test]
@@ -337,8 +468,8 @@ mod tests {
             ..ev("PreToolUse", 500.0)
         });
         assert_ne!(
-            activite_affichee(&r.sessions["s1"], 1000.0, INACTIF_S),
-            INACTIF
+            activite_affichee(&r.sessions["s1"], 1000.0, INACTIF_S).libelle(),
+            "Inactif"
         );
     }
 

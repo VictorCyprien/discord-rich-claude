@@ -6,7 +6,7 @@ L'app de barre de menus s'appelle Clauderune (`~/Applications/Clauderune.app`) ;
 
 Affiche sur ton profil Discord une carte « Joue à ClaudeCode » quand une session Claude Code tourne : activité en cours, modèle, tokens, durée. Le nom du projet n'apparaît que pour les dossiers que tu autorises.
 
-Tout reste local : les hooks de Claude Code parlent au daemon par un socket Unix, le daemon parle à Discord par sa connexion locale. Aucune donnée ne part sur le réseau.
+Les hooks de Claude Code parlent au daemon par un socket Unix, le daemon parle à Discord par sa connexion locale. Le daemon n'ouvre aucune connexion réseau. Ce que montre la carte, adresse de l'image d'un personnage comprise, passe par Discord et devient visible de qui voit ton profil.
 
 ## Installation
 
@@ -52,6 +52,7 @@ Prérequis : macOS, la toolchain Rust (`cargo`, installé via [rustup](https://r
 - Ligne 1 : l'activité (« Écrit du code », « Lance une commande », « Pilote 3 sous-agents », « Attend ta réponse », « Inactif »…), puis le nom du projet s'il est autorisé, sinon « Projet privé ».
 - Ligne 2, en alternance toutes les `rotation_s` secondes : le modèle et les tokens de la session, puis le nombre de sessions et le cumul du jour.
 - Le chrono part de l'ouverture de la plus ancienne session encore ouverte.
+- Grande image : `logo`. Avec un [personnage](#personnages), son image selon l'humeur de Claude, et `logo` en badge.
 
 Les tokens comptés excluent les lectures du cache. Discord limite la mise à jour de la carte à une fois toutes les 15 s : l'activité peut avoir jusqu'à 15 s de retard.
 
@@ -59,6 +60,7 @@ Les tokens comptés excluent les lectures du cache. Discord limite la mise à jo
 
 - Refus par défaut : un projet absent de `projets.autorises` s'affiche « Projet privé ». La comparaison porte sur le chemin complet.
 - Jamais affiché sur Discord : noms de fichiers, commandes, prompts, branche git, chemins.
+- L'adresse de l'image d'un [personnage](#personnages) part sur Discord telle quelle, et qui voit la carte peut la lire : n'y mets ni jeton ni nom privé.
 - Le daemon ne garde qu'une liste fermée de champs de chaque hook : `session_id`, `cwd`, `hook_event_name`, `tool_name`, `agent_id`, `transcript_path`, et l'en-tête `X-Claude-Pid`. Le reste (texte des prompts, `tool_input`, `last_assistant_message`…) est jeté à la réception et jamais écrit dans le log.
 
 ## Barre de menus
@@ -71,7 +73,7 @@ Le daemon vit dans la barre de menus macOS : une icône, sans présence dans le 
 | En pause | Les hooks sont suivis et les sessions restent à jour, mais la carte est effacée. La connexion à Discord est gardée si elle est déjà ouverte. Au retour à « Allumé », la carte courante est renvoyée aussitôt (dans la limite de 15 s). |
 | Arrêté | La connexion à Discord est fermée, les hooks sont répondus `204` et ignorés, rien n'est gardé. Au retour à « Allumé », l'état se reconstruit au fil de l'eau. |
 
-Le menu compte une ligne d'état grisée (« Allumé », « En pause » ou « Arrêté »), puis « Allumer », « Mettre en pause », « Arrêter », un séparateur et « Quitter ». Le sous-menu « Projets » (voir plus bas) se place après « Arrêter », entre deux séparateurs, avant « Quitter ». Il n'affiche jamais de session ni de projet hors de la liste blanche.
+Le menu compte une ligne d'état grisée (« Allumé », « En pause » ou « Arrêté »), puis « Allumer », « Mettre en pause », « Arrêter », un séparateur et « Quitter ». Les sous-menus « Projets » et « Personnage » (voir plus bas) se placent après « Arrêter », entre deux séparateurs, avant « Quitter ». « Projets » n'affiche jamais de session ni de projet hors de la liste blanche.
 
 - L'état est toujours « Allumé » au lancement, donc à l'ouverture de session : aucun état n'est mémorisé sur disque.
 - « Quitter » ferme le daemon et ne relance rien. Pour le relancer, ouvre l'app « Clauderune » (Spotlight, Launchpad) : sans argument, le binaire fait `run`.
@@ -92,6 +94,43 @@ autorises = ["~/Workspace/Perso/discord-rich-claude"]
 ```
 
 La clé doit désigner un chemin de `autorises` (comparé après résolution) ; sinon la config est invalide et rien n'est affiché. Un alias fait de 1 à 32 caractères, sans espace au début ni à la fin, sans caractère de contrôle.
+
+## Personnages
+
+Un personnage remplace la grande image de la carte par une image, animée (GIF) ou fixe, qui change avec ce que fait Claude. Aucun n'est fourni avec l'app : tu ajoutes les tiens. Sans personnage, la grande image reste `logo`.
+
+```toml
+personnage = "Chara"
+
+[personnages.Chara]
+defaut = "https://exemple.org/chara.gif"
+pilote = "https://exemple.org/chara-pilote.gif"
+dort   = "https://exemple.org/chara-dort.gif"
+```
+
+`personnage` est une clé de tête : place-la avant `[projets]`. Elle nomme le pack actif exactement, majuscules comprises ; absente ou vide, il n'y a pas de personnage.
+
+Il y a cinq humeurs, déduites de l'activité affichée :
+
+| Clé | Activités |
+|---|---|
+| `reflechit` | « Réfléchit », « Lit le code », « Cherche sur le web » |
+| `construit` | « Écrit du code », « Lance une commande », « Travaille » |
+| `pilote` | « Pilote des sous-agents », « Pilote 1 sous-agent », « Pilote N sous-agents » |
+| `attend` | « Attend ta réponse », « Attend ta validation » |
+| `dort` | « Inactif » |
+
+Un pack a au moins une clé parmi ces cinq et `defaut`. Une humeur sans image prend `defaut` ; sans `defaut`, la carte est celle sans personnage. Toute autre clé dans un pack rend la config invalide.
+
+Le nom d'un pack fait de 1 à 32 caractères, sans caractère de contrôle, sans espace au début ni à la fin. S'il contient une espace, un point, un accent ou un autre caractère spécial, mets-le entre guillemets dans le fichier : `[personnages."Mon perso"]`.
+
+L'image doit être en ligne, à une adresse publique : `https://` suivi d'une lettre ou d'un chiffre, sans `@` avant le premier `/`, `?` ou `#` (donc sans identifiant dans l'adresse), 256 caractères au plus, sans espace ni accent. Ce n'est jamais un fichier local : ce sont les serveurs de Discord qui la chargent. Pour obtenir cette adresse, copie celle d'une image déjà en ligne, ou dépose la tienne dans un dépôt public et copie l'adresse directe du fichier (sur GitHub, celle en `raw.githubusercontent.com`). Elle est visible de qui voit la carte. Une adresse morte donne une image cassée, et le daemon ne peut pas le savoir.
+
+Le sous-menu « Personnage » coche le personnage actif. Cliquer un nom le choisit, « Aucun » revient à la carte sans personnage. « Ajouter un personnage… » demande « Nom du personnage : » puis « Adresse de l'image (https://…) : », crée un pack avec la seule clé `defaut` et l'active. Les images des autres humeurs, le renommage et le retrait d'un personnage se font à la main dans `config.toml`. Comme pour les projets, une écriture par le menu efface tes commentaires et les clés inconnues ; les packs sont gardés.
+
+Une faute dans un pack, même inactif, ou un `personnage` qui ne nomme aucun pack rend la config invalide : la carte disparaît jusqu'à correction, et le menu dit « config.toml invalide ».
+
+Le badge `logo` ne paraît que si un asset nommé `logo` existe dans ton application Discord (Developer Portal, voir [Installation](#installation)). Sinon Discord l'ignore sans erreur.
 
 ## Migration
 
@@ -131,7 +170,7 @@ Même confirmation « o » que `install` pour `settings.json`. Elle retire nos h
 
 - Log : `~/Library/Logs/discord-rich-claude/daemon.log` (tourne automatiquement). Plus de détail : quitte d'abord le daemon par le menu (« Quitter »), puis lance `DRC_LOG=DEBUG discord-rich-claude run`. Le LaunchAgent écrit aussi `launchd.out.log` et `launchd.err.log` dans le même dossier. Pour revenir au lancement normal, quitte ce `run` (Ctrl-C) puis ouvre l'app « Clauderune ».
 - `discord-rich-claude run` lancé à la main pendant que le daemon tourne déjà affiche « un daemon tourne déjà sur … » et s'arrête : c'est attendu, le daemon occupe déjà le socket.
-- Pas de carte : vérifie `client_id`, que Discord desktop tourne, l'état dans la barre de menus (« En pause » ou « Arrêté » n'affichent rien) et Paramètres Discord > Confidentialité de l'activité > « Partager mon activité ». `discord-rich-claude status` résume l'essentiel.
+- Pas de carte : vérifie `client_id`, que `config.toml` est valide (sinon elle est ignorée en entier, et le log dit « config invalide » ou « config illisible »), que Discord desktop tourne, l'état dans la barre de menus (« En pause » ou « Arrêté » n'affichent rien) et Paramètres Discord > Confidentialité de l'activité > « Partager mon activité ». `discord-rich-claude status` résume l'essentiel.
 - Le daemon arrêté ne gêne jamais Claude Code : les hooks échouent sans bruit.
 
 ## Développement

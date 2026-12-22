@@ -10,6 +10,8 @@ pub const OSASCRIPT: &str = "/usr/bin/osascript";
 pub const INVITE_AJOUT: &str = "Choisir le dossier du projet";
 pub const INVITE_CHANGEMENT: &str = "Choisir le nouveau dossier du projet";
 pub const QUESTION_NOM: &str = "Nom affiché sur Discord :";
+pub const QUESTION_NOM_PERSONNAGE: &str = "Nom du personnage :";
+pub const QUESTION_ADRESSE: &str = "Adresse de l'image (https://…) :";
 
 #[derive(Clone, Debug)]
 pub struct Reponse {
@@ -80,7 +82,7 @@ pub fn choisir_dossier(lancer: Lanceur, invite: &str) -> Option<PathBuf> {
     (!sortie.is_empty()).then(|| PathBuf::from(sortie))
 }
 
-fn script_demander_nom() -> String {
+fn script_demander_texte() -> String {
     format!(
         "text returned of (display dialog (item 1 of argv) default answer (item 2 of argv) with title \"{NOM_APP}\" buttons {{\"Annuler\", \"OK\"}} default button \"OK\" cancel button \"Annuler\")"
     )
@@ -98,12 +100,21 @@ fn script_alerter() -> String {
     )
 }
 
-pub fn demander_nom(lancer: Lanceur, defaut: &str) -> Option<String> {
+pub fn demander_texte(lancer: Lanceur, question: &str, defaut: &str) -> Option<String> {
     executer(
         lancer,
-        &["on run argv", "activate", &script_demander_nom(), "end run"],
-        &[QUESTION_NOM, defaut],
+        &[
+            "on run argv",
+            "activate",
+            &script_demander_texte(),
+            "end run",
+        ],
+        &[question, defaut],
     )
+}
+
+pub fn demander_nom(lancer: Lanceur, defaut: &str) -> Option<String> {
+    demander_texte(lancer, QUESTION_NOM, defaut)
 }
 
 pub fn confirmer_retrait(lancer: Lanceur, nom: &str) -> bool {
@@ -241,6 +252,18 @@ mod tests {
         assert_eq!(nom, Some("  Joli ".to_string()));
         let (nom, _) = avec_faux(0, "Joli\n\n", |l| demander_nom(l, "x"));
         assert_eq!(nom, Some("Joli\n".to_string()));
+    }
+
+    #[test]
+    fn demander_texte_passe_question_et_defaut_en_arguments() {
+        let (_, appels) = avec_faux(0, "", |l| demander_texte(l, "Question ?", PIEGE));
+        let n = appels[0].len();
+        assert_eq!(appels[0][n - 2..], ["Question ?", PIEGE]);
+        assert!(
+            lignes_e(&appels[0])
+                .iter()
+                .all(|l| !l.contains("Question ?") && !l.contains("do shell script"))
+        );
     }
 
     #[test]
