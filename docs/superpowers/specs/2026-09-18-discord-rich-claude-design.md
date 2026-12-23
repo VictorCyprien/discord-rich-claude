@@ -621,7 +621,7 @@ Les règles de la section 10 et de `CLAUDE.md` valent : Discord mocké, aucun vr
 
 ## 17. Amendement du 2026-12-22 : personnage original
 
-Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22. Chantiers 1 et 2 faits le 2026-12-23 (tag `runa-v1` du dépôt d'images, preuve en 17.8) ; le chantier 3 est conçu en section 18.
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22. Chantiers 1 et 2 faits le 2026-12-23 (tag `runa-v1` du dépôt d'images, preuve en 17.8) ; le chantier 3 est fait le 2026-12-23 (section 18, preuve en 18.9).
 
 ### 17.1 Intention et périmètre
 
@@ -788,7 +788,7 @@ Décision de Victor, 2026-12-22 : A. La sonde d'animation la soutient (17.4). C 
 
 ## 18. Amendement du 2026-12-23 : Runa livrée avec l'app
 
-Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-23.
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-23. Faite le 2026-12-23, preuve en 18.9.
 
 ### 18.1 Intention et périmètre
 
@@ -921,6 +921,7 @@ Les règles de la section 10, de 16.10 et de `CLAUDE.md` valent. Les tests citen
 - Une config sans Runa reste sans Runa après une édition de projet.
 - Sans `personnage`, le JSON envoyé à Discord reste celui de 16.10.
 - Preuve en vrai, par Victor : choisir « Aucun », retirer son bloc `Runa` à la main, voir la ligne « Runa » ; la cliquer, retrouver le bloc et les cinq adresses dans le fichier, et l'image sur Discord. En option : mettre sa config de côté, lancer `install`, lire la config créée, remettre la sienne.
+- Preuve faite le 2026-12-23, avec l'app réinstallée depuis la branche du lot. Victor a choisi « Aucun », retiré son bloc `Runa` à la main, vu la ligne « Runa », l'a cliquée, retrouvé le bloc et `personnage = "Runa"` dans le fichier, et vu l'image sur Discord. Config neuve : sa config mise de côté, `install` a créé un fichier avec `personnage = "Runa"` et le bloc des cinq adresses.
 
 ### 18.10 Laissé au constructeur
 

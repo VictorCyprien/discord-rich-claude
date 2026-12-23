@@ -433,4 +433,4 @@ Laissé exprès :
 
 Contrôles sur la tête de la branche : `cargo test` 453 passés, 0 échec, 5 ignorés ; `cargo clippy --all-targets -- -D warnings` et `cargo fmt --check` propres.
 
-Reste : la preuve en vrai, par Victor (spec 18.9).
+Preuve en vrai faite par Victor le 2026-12-23 (spec 18.9), config neuve comprise.
