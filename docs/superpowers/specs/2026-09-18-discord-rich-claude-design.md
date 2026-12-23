@@ -686,14 +686,14 @@ Les cinq scènes. Le geste vient de l'animation, l'accessoire est ajouté au mon
 
 Valeurs de départ, tirées des maquettes. La sonde de 17.8 les confirme ou les corrige avant le premier tag.
 
-- Cadre carré, de côté multiple de 16 pixels (le pas de la grille) : 80 si tous les gestes y tiennent, sinon 96. Le même cadre pour les cinq GIF.
+- Cadre carré, de côté multiple de 16 pixels (le pas de la grille) : 80 ou 96. Le même cadre pour les cinq GIF. Le choix se fait à l'œil, sur Discord (17.8) : 80 montre le personnage plus gros, 96 plus de décor autour. La règle de départ, « 80 si tous les gestes y tiennent, sinon 96 », a été corrigée après la sonde du 2026-12-23.
 - Agrandissement × 8 au plus proche voisin : 640 ou 768 pixels de côté. Jamais d'échelle non entière, jamais de lissage.
 - 16 images, 8 images par seconde, boucle infinie de 2 s. Chaque grille avance d'un pixel par image : la boucle est sans raccord.
 - Fond opaque, pas de transparence.
 - 64 couleurs au plus, sans tramage.
 - 500 Ko au plus par GIF. Maquette mesurée : 282 Ko en 640 × 640. Les sondes de 16.2 sont passées à 434 Ko.
 - Noms de fichiers : `<humeur>.gif`, avec les clés de 16.4.
-- Runa, mesuré le 2026-12-23 : cadre 80, GIF de 640 × 640, de 271 à 401 Ko. Le personnage occupe, dans le canevas de 88 pixels des animations, les colonnes 14 à 78 et les lignes 12 à 74. En cadre 96, `pilote` passerait la limite (509 596 octets) et les quatre autres resteraient dessous : la grille qui défile change chaque image en entier et pèse l'essentiel du fichier.
+- Runa : cadre 96, GIF de 768 × 768, de 377 à 469 Ko. Décision de Victor après la sonde (17.8), validée sur planche le 2026-12-23. Le personnage occupe, dans le canevas de 88 pixels des animations, les colonnes 14 à 78 et les lignes 12 à 74 : il tient aussi dans 80, où les mêmes scènes faisaient de 271 à 401 Ko. La grille qui défile change chaque image en entier et pèse l'essentiel du fichier. En 96, `pilote` passait la limite (509 596 octets) : son balancement tient désormais chaque image deux images de sortie (423 564 octets), ce que Victor a accepté sur planche.
 
 ### 17.4 Fabrication
 
@@ -758,6 +758,7 @@ Décisions de Victor, 2026-12-22 : un dépôt GitHub public à part, `VictorCypr
 - Le script mesure, à chaque montage : cinq fichiers présents, côté, nombre d'images, durée, boucle infinie, nombre de couleurs, poids, forme et longueur de l'adresse finale (règle de 16.4). Un écart fait échouer le montage. Une humeur absente des réglages est un écart, même si un ancien GIF est en place : le contrôle ne dit « conformes » que de GIF tirés des réglages.
 - Chaque contrôle est vu échouer une fois avant d'y croire : un GIF trop lourd, une adresse de 257 caractères, une humeur absente.
 - Sonde sur Discord, avant le premier tag, depuis une branche du dépôt d'images : le même GIF en cadre 80 et 96. Victor regarde, sur desktop et sur mobile : la taille réelle de l'image, sa netteté, son animation. Le résultat s'écrit ici, et 17.3 est corrigée s'il le faut.
+- Résultat de la sonde, 2026-12-23 : `reflechit` en cadre 80 (359 011 octets) et en cadre 96 (469 115 octets), servi depuis la branche `sonde` du dépôt d'images. Sur desktop et sur mobile, l'image est animée et nette dans les deux cadres. Victor retient le cadre 96 : moins zoomé, on voit mieux le contour du personnage. La taille réelle à l'écran n'a pas été mesurée (le même rapport que l'image de base sur le portail des développeurs Discord) : les tailles de planche de 17.5 restent 120, 90 et 60. Le GIF le plus lourd vu passer sur Discord fait donc 469 115 octets ; la limite de 500 Ko de 17.3 est gardée.
 - Preuve en vrai, par Victor : Runa ajoutée comme pack dans sa config avec les cinq adresses du tag ; chaque humeur vue sur Discord, sur desktop et sur mobile.
 - Aucun test n'est ajouté au dépôt de l'app : son code ne change pas.
 
