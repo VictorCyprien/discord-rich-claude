@@ -8,6 +8,10 @@ Amendement du 2026-11-21 (section 15) : projets dans le menu, alias, Clauderune.
 
 Amendement du 2026-12-22 (section 16) : personnages, image de la carte selon l'humeur. Là où elle diverge des sections précédentes, la section 16 l'emporte. Section 16 validée par Victor le 2026-12-22. La section 16 a été alignée sur le code après exécution du plan, le 2026-12-22.
 
+Amendement du 2026-12-22 (section 17) : personnage original, Runa et son dépôt d'images. Là où elle diverge des sections précédentes, la section 17 l'emporte. Section 17 validée par Victor le 2026-12-22.
+
+Amendement du 2026-12-23 (section 18) : Runa livrée avec l'app. Là où elle diverge des sections précédentes, la section 18 l'emporte. Section 18 validée par Victor le 2026-12-23.
+
 ## 1. Objectif
 
 Quand une session Claude Code tourne sur la machine, le profil Discord affiche une carte « Joue à ClaudeCode » avec l'activité en cours, le modèle, les tokens et la durée. Le nom du projet n'apparaît que pour les projets explicitement autorisés.
@@ -617,7 +621,7 @@ Les règles de la section 10 et de `CLAUDE.md` valent : Discord mocké, aucun vr
 
 ## 17. Amendement du 2026-12-22 : personnage original
 
-Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22. Chantiers 1 et 2 faits le 2026-12-23 (tag `runa-v1` du dépôt d'images, preuve en 17.8) ; le chantier 3 reste à concevoir.
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22. Chantiers 1 et 2 faits le 2026-12-23 (tag `runa-v1` du dépôt d'images, preuve en 17.8) ; le chantier 3 est fait le 2026-12-23 (section 18, preuve en 18.9).
 
 ### 17.1 Intention et périmètre
 
@@ -781,3 +785,146 @@ Décision de Victor, 2026-12-22 : A. La sonde d'animation la soutient (17.4). C 
 - Le dessin exact de la grille et des accessoires, couleurs comprises, tant que Victor les accepte sur planche.
 - Le cadre, 80 ou 96.
 - Les consignes d'animation.
+
+## 18. Amendement du 2026-12-23 : Runa livrée avec l'app
+
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-23. Faite le 2026-12-23, preuve en 18.9.
+
+### 18.1 Intention et périmètre
+
+Demande de Victor : le chantier 3 de 17.1. L'app livre Runa elle-même, pour qu'une installation neuve ait une image sans rien saisir.
+
+Objectifs :
+
+- Une config créée par `install` a Runa pour personnage actif.
+- Le menu « Personnage » propose toujours « Runa », même si le fichier n'a pas ce pack.
+- `config.toml` reste la seule vérité : la carte ne montre que ce que le fichier dit.
+
+Hors périmètre :
+
+- Un deuxième personnage livré.
+- La mise à jour des adresses d'une config existante quand un nouveau tag sort (18.3).
+- Le badge `logo` (16.2, point 7).
+
+À ne jamais produire :
+
+- Une image dans le dépôt de l'app, ou un accès réseau du daemon. Le binaire ne porte que des adresses.
+- Une config existante modifiée sans un clic de son propriétaire. Une mise à jour de l'app ne change la carte de personne.
+- Une adresse du modèle qui vise une branche : seulement un tag, qui n'est jamais déplacé (17.7, 18.3).
+
+### 18.2 Décisions de Victor (2026-12-23)
+
+- Runa est écrite dans la config à l'installation. Une installation existante ne change pas : Runa y est à un clic dans le menu. Écartés : Runa affichée dès que la clé `personnage` manque (toute installation existante sans personnage aurait changé à la mise à jour) ; Runa seulement proposée (une installation neuve serait restée sans image).
+- Approche « modèle recopié » (18.7).
+
+### 18.3 Le modèle
+
+Le binaire porte un modèle de pack :
+
+- Nom : `Runa`.
+- Cinq clés, une par humeur de 16.3, sans `defaut` : `reflechit`, `construit`, `pilote`, `attend`, `dort`.
+- Adresses : `https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/<humeur>.gif`.
+
+Le modèle ne sert qu'à écrire dans `config.toml` (18.4, 18.5). Le daemon ne le lit jamais pour bâtir la carte.
+
+Une image corrigée sort sous un nouveau tag (`runa-v2`) et une nouvelle version de l'app change le modèle. Une config déjà écrite garde ses adresses, qui restent en ligne. Pour suivre le nouveau modèle : choisir « Aucun », retirer le bloc `[personnages."Runa"]` à la main, puis cliquer « Runa ».
+
+L'adresse nomme le compte GitHub qui héberge les images. Elle est publique et part sur Discord, comme toute adresse de pack (16.8).
+
+Un tag git peut techniquement être déplacé : l'immuabilité des adresses tient à une règle de protection des tags `runa-v*` sur le dépôt d'images, qui reste à poser par Victor. Aucune branche du dépôt d'images ne doit porter le nom d'un tag `runa-v<n>` ; la forme `refs/tags/` est à étudier pour `runa-v2`.
+
+### 18.4 Config neuve
+
+`install` crée ce fichier quand `config.toml` n'existe pas :
+
+```toml
+# Configuration de discord-rich-claude.
+# ID de l'application Discord : Developer Portal > General Information > Application ID.
+client_id = ""
+inactif_apres_min = 10
+masquer_apres_min = 60
+rotation_s = 20
+personnage = "Runa"
+
+[projets]
+# Refusé par défaut : seuls ces dossiers (chemins complets) affichent leur nom.
+autorises = []
+
+[personnages."Runa"]
+reflechit = "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/reflechit.gif"
+construit = "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/construit.gif"
+pilote = "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/pilote.gif"
+attend = "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/attend.gif"
+dort = "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/dort.gif"
+```
+
+- C'est exactement le texte que rend la réécriture de 16.7 pour ce contenu : la première écriture par le menu ne déplace rien.
+- `install` n'écrase jamais une config existante (8) : une installation existante garde la sienne, telle quelle.
+- Le message d'installation ne change pas.
+- Choix de rédaction : une config absente (retirée à la main) se lit comme aujourd'hui, sans personnage. Le menu coche « Aucun » et propose « Runa ». Une écriture par le menu depuis une config absente ne met pas Runa d'elle-même.
+- La « config par défaut » de 15.3 (config absente lue par le menu) reste sans personnage. Elle ne vaut plus le texte de la config neuve.
+
+### 18.5 Menu « Personnage »
+
+Complète 16.6.
+
+```
+Personnage ▸   ✓ Aucun
+               ──────────
+                 Chara
+                 Runa
+               ──────────
+               Ajouter un personnage…
+```
+
+- La ligne « Runa » est toujours dans la liste, triée avec les packs du fichier, sans marque. Si le fichier a un pack nommé exactement `Runa`, il n'y a qu'une ligne : celle du fichier. Le cas « aucun pack » de 16.6 n'existe plus.
+- Clic sur « Runa », pack `Runa` présent dans le fichier : un choix comme un autre (16.6). C'est le pack du fichier qui sert, même s'il diffère du modèle.
+- Clic sur « Runa », pack absent du fichier : une seule écriture ajoute le bloc du modèle et `personnage = "Runa"`. Journal : « personnage changé depuis le menu ». Cela vaut même si le pack a été retiré à la main depuis la construction du menu (exception à 16.6).
+- « Aucun » retire la clé `personnage`. Le bloc reste dans le fichier.
+- « Ajouter un personnage… » avec le nom `Runa` (comparaison exacte) : « Ce personnage existe déjà. », que le pack soit dans le fichier ou non. Choix de rédaction : un nom que le menu affiche déjà n'est pas libre.
+- Un nom qui ne diffère que par la casse (`runa`) est un autre pack, comme en 16.4.
+- Config invalide ou en lien symbolique : rien ne change (16.6). Une ligne grisée « config.toml invalide », pas de ligne « Runa ».
+
+### 18.6 Ce qui ne change pas
+
+- La lecture de `config.toml` et les règles de 16.4. `personnage = "Runa"` sans bloc `[personnages."Runa"]` dans le fichier reste une config invalide.
+- `sessions`, `carte`, `presence` : la carte se bâtit comme en 16.5.
+- 16.7 : un bloc Runa du fichier est gardé par toute réécriture, comme n'importe quel pack. Une édition de projet n'ajoute pas Runa.
+- Aucune crate ajoutée, aucun accès réseau, aucune image dans le dépôt.
+- Le journal ne cite ni nom de pack ni adresse, Runa comprise.
+
+### 18.7 Approches
+
+- A. Modèle recopié. Le binaire porte un modèle ; `install` et le clic « Runa » le recopient dans le fichier. La lecture de la config ne change pas. Coût : les adresses sont figées dans chaque fichier ; suivre un nouveau tag demande un geste à la main.
+- B. Pack virtuel. Runa vit dans le binaire et n'est jamais écrite ; la lecture fusionne binaire et fichier. Un nouveau tag suit la mise à jour de l'app. Coût : la fusion se fait à trois endroits (daemon, menu, relecture avant écriture), le fichier seul ne dit plus ce que montre la carte, et un bloc `Runa` du fichier gagnerait sur le binaire sans le dire.
+- C. Texte de config seul, sans ligne de menu. Écartée : une installation existante n'aurait pas Runa à un clic.
+
+Décision de Victor, 2026-12-23 : A.
+
+### 18.8 Documentation
+
+- README, section « Personnages » : Runa est livrée avec l'app ; d'où viennent ses images (dépôt `pixel-gifs`, CC BY 4.0, lien) ; ce que fait la ligne « Runa » ; comment suivre un nouveau modèle (18.3) ; comment s'en passer (« Aucun »). La phrase « Aucun n'est fourni avec l'app » disparaît.
+- `CLAUDE.md`, règle « Personnages » : le modèle livré ne porte que des adresses taguées.
+- README, étape 3 de l'installation : compléter la config créée sans l'écraser.
+- README, section « Ce qui s'affiche » : Runa est l'image d'une config neuve.
+
+### 18.9 Tests et preuve
+
+Les règles de la section 10, de 16.10 et de `CLAUDE.md` valent. Les tests citent les adresses du modèle par `pack_livre()` ou par le texte de 18.4 ; ailleurs, les URL restent factices.
+
+- La config neuve se lit sans erreur : Runa active, une image pour chacune des cinq humeurs, celle du modèle, pas de `defaut`.
+- La config neuve, relue puis rendue par la réécriture de 16.7, redonne le même texte.
+- Chaque adresse du modèle passe la règle de 16.4 et vise un tag `runa-v<n>`, pas une branche.
+- Menu : « Runa » listée quand le fichier n'a aucun pack ; une seule ligne quand le fichier a le pack ; tri de 16.6.
+- Clic « Runa », pack absent : le fichier gagne le bloc du modèle et `personnage`. Pack présent et différent du modèle : il est gardé tel quel.
+- « Ajouter un personnage… » nommé `Runa` : refusé dans les deux cas.
+- Une config sans Runa reste sans Runa après une édition de projet.
+- Sans `personnage`, le JSON envoyé à Discord reste celui de 16.10.
+- Preuve en vrai, par Victor : choisir « Aucun », retirer son bloc `Runa` à la main, voir la ligne « Runa » ; la cliquer, retrouver le bloc et les cinq adresses dans le fichier, et l'image sur Discord. En option : mettre sa config de côté, lancer `install`, lire la config créée, remettre la sienne.
+- Preuve faite le 2026-12-23, avec l'app réinstallée depuis la branche du lot. Victor a choisi « Aucun », retiré son bloc `Runa` à la main, vu la ligne « Runa », l'a cliquée, retrouvé le bloc et `personnage = "Runa"` dans le fichier, et vu l'image sur Discord. Config neuve : sa config mise de côté, `install` a créé un fichier avec `personnage = "Runa"` et le bloc des cinq adresses.
+
+### 18.10 Laissé au constructeur
+
+- L'endroit où vivent le nom et les adresses du modèle.
+- La façon de produire le texte de la config neuve (texte fixe ou rendu), tant que les tests de 18.9 tiennent.
+- La forme des fonctions de `projets` qui listent et choisissent un personnage.

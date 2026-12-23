@@ -198,7 +198,8 @@ pub fn lire_id_personnage(id: &str) -> Option<usize> {
 /// Ce que le sous-menu « Personnage » affiche.
 #[derive(Debug, PartialEq, Eq)]
 pub enum LignesPersonnages {
-    /// Les noms des packs, déjà triés, et le personnage actif (`None` : « Aucun »).
+    /// Les noms des packs (ceux du fichier, et le pack livré s'il n'y est pas),
+    /// déjà triés, et le personnage actif (`None` : « Aucun »).
     Liste {
         noms: Vec<String>,
         actif: Option<String>,
@@ -364,11 +365,9 @@ fn remplir_personnages(
             let aucun =
                 CheckMenuItem::with_id(ID_AUCUN_PERSONNAGE, "Aucun", true, actif.is_none(), None);
             sous_menu.append(&aucun).map_err(|_| "menu")?;
-            if !noms.is_empty() {
-                sous_menu
-                    .append(&PredefinedMenuItem::separator())
-                    .map_err(|_| "menu")?;
-            }
+            sous_menu
+                .append(&PredefinedMenuItem::separator())
+                .map_err(|_| "menu")?;
             for (index, nom) in noms.iter().enumerate() {
                 let ligne = CheckMenuItem::with_id(
                     id_personnage(index),
@@ -946,16 +945,16 @@ mod tests {
         let (_dossier, config) = config_avec(DEUX_PACKS);
         assert_eq!(
             lignes_personnages(&config, None),
-            liste(&["Abel", "zoe"], Some("zoe"))
+            liste(&["Abel", "Runa", "zoe"], Some("zoe"))
         );
     }
 
     #[test]
     fn lignes_personnages_sans_pack() {
         let (dossier, config) = config_avec("[projets]\nautorises = []\n");
-        assert_eq!(lignes_personnages(&config, None), liste(&[], None));
+        assert_eq!(lignes_personnages(&config, None), liste(&["Runa"], None));
         let absent = dossier.path().join("absent.toml");
-        assert_eq!(lignes_personnages(&absent, None), liste(&[], None));
+        assert_eq!(lignes_personnages(&absent, None), liste(&["Runa"], None));
     }
 
     #[test]
@@ -988,7 +987,27 @@ mod tests {
         ));
         assert_eq!(
             lignes_personnages(&config, None),
-            liste(&["Abel", "zoe"], Some("zoe"))
+            liste(&["Abel", "Runa", "zoe"], Some("zoe"))
+        );
+    }
+
+    #[test]
+    fn lignes_personnages_pack_livre_du_fichier_une_seule_ligne() {
+        let (_dossier, config) = config_avec(
+            "personnage = \"Runa\"\n[personnages.Runa]\ndefaut = \"https://exemple.org/r.gif\"\n",
+        );
+        assert_eq!(
+            lignes_personnages(&config, None),
+            liste(&["Runa"], Some("Runa"))
+        );
+    }
+
+    #[test]
+    fn lignes_personnages_cle_sans_bloc_invalide() {
+        let (_dossier, config) = config_avec("personnage = \"Runa\"\n");
+        assert_eq!(
+            lignes_personnages(&config, None),
+            LignesPersonnages::Invalide
         );
     }
 }

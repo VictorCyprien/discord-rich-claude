@@ -23,23 +23,20 @@ Prérequis : macOS, la toolchain Rust (`cargo`, installé via [rustup](https://r
    `install` refuse de tourner avec `sudo`. Il procède en 5 étapes :
 
    1. **Hooks Claude Code.** Il te montre la différence sur `~/.claude/settings.json` et attend un « o » explicite (Ctrl-C ou Ctrl-D = refus, rien n'est modifié). S'il relit le fichier et le trouve changé entre-temps, il n'écrit rien et affiche « settings.json non modifié : … » : relance simplement la commande. Il sauvegarde l'ancien fichier en `settings.json.bak-AAAAMMJJ-HHMMSS` (jamais écrasée) avant d'écrire le nouveau de façon atomique, en gardant les hooks des autres outils ; la sauvegarde et le fichier réécrit gardent tous les deux le mode (droits) de l'original.
-   2. **Configuration.** Il crée `config.toml` s'il est absent (0600, liste blanche vide, jamais écrasé).
+   2. **Configuration.** Il crée `config.toml` s'il est absent (0600, liste blanche vide, Runa en personnage actif, jamais écrasé).
    3. **Application.** Il copie le binaire dans `~/Applications/Clauderune.app` (bundle minimal avec son icône, signé ad hoc, sans notarisation) et affiche « exécutable : … ». Si l'ancienne app `Discord Rich Claude.app` est présente, elle est retirée en dernier, une fois le LaunchAgent chargé et le lien posé (voir Migration).
    4. **LaunchAgent.** Il écrit et charge `~/Library/LaunchAgents/local.discord-rich-claude.plist`, qui lance le binaire du bundle à l'ouverture de ta session macOS, puis affiche « LaunchAgent chargé ».
    5. **Commande.** Il pose le lien `~/.local/bin/discord-rich-claude` vers le binaire du bundle. Il refuse, sans rien modifier, si une autre entrée occupe ce chemin. Un lien qui vise l'ancienne app est remplacé (« lien mis à jour »). Pour une migration depuis l'ancienne version Python, lance d'abord `uv tool uninstall discord-rich-claude`.
 
    Les sessions Claude Code déjà ouvertes prennent en compte les nouveaux hooks sans redémarrage (les hooks sont rechargés à chaud depuis les fichiers de settings).
-3. Renseigne `~/.config/discord-rich-claude/config.toml` :
+3. `install` a créé `~/.config/discord-rich-claude/config.toml` s'il n'existait pas. Complètes-y `client_id` et `projets.autorises`. Dans le fichier créé par `install`, change seulement ces deux lignes, là où elles sont (`client_id` en tête, `autorises` sous `[projets]`) :
 
    ```toml
    client_id = "ton Application ID"
-   inactif_apres_min = 10
-   masquer_apres_min = 60
-   rotation_s = 20
-
-   [projets]
    autorises = ["/chemin/complet/vers/un/projet"]
    ```
+
+   Garde le reste du fichier : dans une config créée par `install`, `personnage = "Runa"` et le bloc `[personnages."Runa"]` y sont déjà (voir [Personnages](#personnages)).
 
    La config est relue toute seule quand elle change. Sans `client_id`, le daemon journalise une seule erreur (« client_id absent : pas de connexion à Discord ») et n'affiche rien.
 
@@ -52,7 +49,7 @@ Prérequis : macOS, la toolchain Rust (`cargo`, installé via [rustup](https://r
 - Ligne 1 : l'activité (« Écrit du code », « Lance une commande », « Pilote 3 sous-agents », « Attend ta réponse », « Inactif »…), puis le nom du projet s'il est autorisé, sinon « Projet privé ».
 - Ligne 2, en alternance toutes les `rotation_s` secondes : le modèle et les tokens de la session, puis le nombre de sessions et le cumul du jour.
 - Le chrono part de l'ouverture de la plus ancienne session encore ouverte.
-- Grande image : `logo`. Avec un [personnage](#personnages), son image selon l'humeur de Claude, et `logo` en badge.
+- Grande image : celle du [personnage](#personnages) actif selon l'humeur de Claude (Runa dans une config créée par `install`), avec `logo` en badge ; sans personnage : `logo`.
 
 Les tokens comptés excluent les lectures du cache. Discord limite la mise à jour de la carte à une fois toutes les 15 s : l'activité peut avoir jusqu'à 15 s de retard.
 
@@ -97,7 +94,7 @@ La clé doit désigner un chemin de `autorises` (comparé après résolution) ; 
 
 ## Personnages
 
-Un personnage remplace la grande image de la carte par une image, animée (GIF) ou fixe, qui change avec ce que fait Claude. Aucun n'est fourni avec l'app : tu ajoutes les tiens. Sans personnage, la grande image reste `logo`.
+Un personnage remplace la grande image de la carte par une image, animée (GIF) ou fixe, qui change avec ce que fait Claude. Runa, une mage en pixel art, est livrée avec l'app ; tu peux ajouter les tiens. Sans personnage, la grande image reste `logo`.
 
 ```toml
 personnage = "Chara"
@@ -126,9 +123,19 @@ Le nom d'un pack fait de 1 à 32 caractères, sans caractère de contrôle, sans
 
 L'image doit être en ligne, à une adresse publique : `https://` suivi d'une lettre ou d'un chiffre, sans `@` avant le premier `/`, `?` ou `#` (donc sans identifiant dans l'adresse), 256 caractères au plus, sans espace ni accent. Ce n'est jamais un fichier local : ce sont les serveurs de Discord qui la chargent. Pour obtenir cette adresse, copie celle d'une image déjà en ligne, ou dépose la tienne dans un dépôt public et copie l'adresse directe du fichier (sur GitHub, celle en `raw.githubusercontent.com`). Elle est visible de qui voit la carte. Une adresse morte donne une image cassée, et le daemon ne peut pas le savoir.
 
-Le sous-menu « Personnage » coche le personnage actif. Cliquer un nom le choisit, « Aucun » revient à la carte sans personnage. « Ajouter un personnage… » demande « Nom du personnage : » puis « Adresse de l'image (https://…) : », crée un pack avec la seule clé `defaut` et l'active. Les images des autres humeurs, le renommage et le retrait d'un personnage se font à la main dans `config.toml`. Comme pour les projets, une écriture par le menu efface tes commentaires et les clés inconnues ; les packs sont gardés.
+Le sous-menu « Personnage » coche le personnage actif. Cliquer un nom le choisit, « Aucun » revient à la carte sans personnage. « Ajouter un personnage… » demande « Nom du personnage : » puis « Adresse de l'image (https://…) : », crée un pack avec la seule clé `defaut` et l'active. Le nom `Runa` est pris par le personnage livré : il est refusé (« Ce personnage existe déjà. »). Les images des autres humeurs, le renommage et le retrait d'un personnage se font à la main dans `config.toml`. Comme pour les projets, une écriture par le menu efface tes commentaires et les clés inconnues ; les packs sont gardés.
 
 Une faute dans un pack, même inactif, ou un `personnage` qui ne nomme aucun pack rend la config invalide : la carte disparaît jusqu'à correction, et le menu dit « config.toml invalide ».
+
+**Runa.** Une config créée par `install` l'a pour personnage actif. `install` ne modifie pas une config qui existait déjà : clique « Runa » dans le sous-menu « Personnage », qui écrit son pack dans `config.toml` et l'active. Si ton fichier a déjà un pack nommé exactement `Runa`, c'est lui qui sert. Tant que `config.toml` est valide et n'est pas un lien symbolique, la ligne « Runa » reste dans le sous-menu, même sans son bloc dans le fichier. Pour t'en passer, choisis « Aucun » : son bloc reste dans le fichier.
+
+Ses images viennent du dépôt public [`pixel-gifs`](https://github.com/VictorCyprien/pixel-gifs), sous licence CC BY 4.0. Leurs adresses visent un tag (`runa-v1`), qui n'est jamais déplacé : l'image derrière une adresse ne change pas. Comme Runa est active dans une config neuve, qui voit ta carte peut lire ces adresses, donc le nom du compte et du dépôt GitHub qui hébergent les images. Une image corrigée sortira sous un nouveau tag, avec une nouvelle version de l'app, mais ta config garde ses adresses. Pour passer aux nouvelles images après la mise à jour de l'app, dans cet ordre :
+
+1. choisis « Aucun » ;
+2. retire à la main le bloc `[personnages."Runa"]` de `config.toml` ;
+3. clique « Runa ».
+
+L'ordre compte : `personnage = "Runa"` sans son bloc rend la config invalide.
 
 Le badge `logo` ne paraît que si un asset nommé `logo` existe dans ton application Discord (Developer Portal, voir [Installation](#installation)). Sinon Discord l'ignore sans erreur.
 

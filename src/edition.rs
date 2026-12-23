@@ -727,6 +727,83 @@ mod tests {
         let c = lire(&config, home);
         assert!(c.nom_affiche("~/A").is_some());
         assert!(c.nom_affiche("~/B").is_some());
-        assert_eq!(c.personnages(), ["Chara"]);
+        assert_eq!(c.personnages(), ["Chara", "Runa"]);
+    }
+
+    #[test]
+    fn choisir_le_pack_livre_absent_ecrit_le_modele() {
+        let (tmp, config) = cadre();
+        let home = tmp.path();
+        avec_packs(&config, "Natsuki");
+        let avant = packs(&config);
+        let action = Action::ChoisirPersonnage(Some("Runa".into()));
+        let (ecrit, appels) = jouer(&action, &config, home, vec![], |_| {});
+        assert!(ecrit);
+        assert!(appels.is_empty());
+        assert_eq!(lire(&config, home).personnage_actif(), Some("Runa"));
+        let texte = fs::read_to_string(&config).unwrap();
+        for h in crate::sessions::Humeur::TOUTES {
+            let url = crate::config::pack_livre().image(h).unwrap().to_string();
+            assert!(
+                texte.contains(&format!("{} = \"{url}\"\n", h.cle())),
+                "{texte}"
+            );
+        }
+        let apres = packs(&config);
+        assert_eq!(apres["Natsuki"], avant["Natsuki"]);
+        assert_eq!(apres["Sayori"], avant["Sayori"]);
+    }
+
+    #[test]
+    fn choisir_le_pack_livre_du_fichier_ne_le_remplace_pas() {
+        let (tmp, config) = cadre();
+        let home = tmp.path();
+        fs::write(
+            &config,
+            format!("[personnages.Runa]\ndefaut = \"{URL_S}\"\n"),
+        )
+        .unwrap();
+        let avant = packs(&config);
+        let action = Action::ChoisirPersonnage(Some("Runa".into()));
+        let (ecrit, appels) = jouer(&action, &config, home, vec![], |_| {});
+        assert!(ecrit);
+        assert!(appels.is_empty());
+        assert_eq!(lire(&config, home).personnage_actif(), Some("Runa"));
+        assert_eq!(packs(&config), avant);
+    }
+
+    #[test]
+    fn cle_du_pack_livre_sans_bloc_reste_invalide() {
+        let (tmp, config) = cadre();
+        fs::write(&config, "personnage = \"Runa\"\n").unwrap();
+        let action = Action::ChoisirPersonnage(Some("Runa".into()));
+        let (ecrit, appels) = jouer(&action, &config, tmp.path(), vec![ok("")], |_| {});
+        assert!(!ecrit);
+        assert_eq!(appels.len(), 1);
+        assert_eq!(
+            appels[0].last().unwrap(),
+            "config.toml est invalide : corrige-la avant de changer de personnage."
+        );
+        assert_eq!(
+            fs::read_to_string(&config).unwrap(),
+            "personnage = \"Runa\"\n"
+        );
+    }
+
+    #[test]
+    fn ajouter_personnage_nomme_comme_le_pack_livre_alerte() {
+        let (tmp, config) = cadre();
+        let avant = avec_packs(&config, "Sayori");
+        let (ecrit, appels) = jouer(
+            &Action::AjouterPersonnage,
+            &config,
+            tmp.path(),
+            vec![ok("Runa\n"), ok("")],
+            |_| {},
+        );
+        assert!(!ecrit);
+        assert_eq!(appels.len(), 2);
+        assert_eq!(appels[1].last().unwrap(), "Ce personnage existe déjà.");
+        assert_eq!(fs::read(&config).unwrap(), avant);
     }
 }

@@ -44,6 +44,25 @@ impl Pack {
     }
 }
 
+/// Nom du pack livré avec l'app (spec 18.3).
+pub const NOM_PACK_LIVRE: &str = "Runa";
+
+/// Dossier des images du pack livré, à un tag : jamais une branche.
+const BASE_PACK_LIVRE: &str =
+    "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/";
+
+/// Modèle du pack livré. Il ne sert qu'à écrire dans `config.toml`, jamais à
+/// bâtir la carte (spec 18.3).
+pub fn pack_livre() -> Pack {
+    Pack {
+        defaut: None,
+        humeurs: Humeur::TOUTES
+            .into_iter()
+            .map(|h| (h, format!("{BASE_PACK_LIVRE}{}.gif", h.cle())))
+            .collect(),
+    }
+}
+
 impl Config {
     /// Image du pack actif pour `humeur`, `None` sans personnage.
     pub fn image_personnage(&self, humeur: Humeur) -> Option<&str> {
@@ -417,6 +436,8 @@ impl ConfigSurveillee {
     }
 }
 
+/// Texte de la config neuve, écrit par `install` (spec 18.4). Il ne vaut pas
+/// `Config::default()` : Runa y est active.
 pub const CONFIG_PAR_DEFAUT: &str = concat!(
     "# Configuration de discord-rich-claude.\n",
     "# ID de l'application Discord : Developer Portal > General Information > Application ID.\n",
@@ -424,10 +445,18 @@ pub const CONFIG_PAR_DEFAUT: &str = concat!(
     "inactif_apres_min = 10\n",
     "masquer_apres_min = 60\n",
     "rotation_s = 20\n",
+    "personnage = \"Runa\"\n",
     "\n",
     "[projets]\n",
     "# Refusé par défaut : seuls ces dossiers (chemins complets) affichent leur nom.\n",
     "autorises = []\n",
+    "\n",
+    "[personnages.\"Runa\"]\n",
+    "reflechit = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/reflechit.gif\"\n",
+    "construit = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/construit.gif\"\n",
+    "pilote = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/pilote.gif\"\n",
+    "attend = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/attend.gif\"\n",
+    "dort = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/dort.gif\"\n",
 );
 
 /// Création exclusive, 0600 : la config contiendra des chemins de projets.
@@ -735,7 +764,7 @@ mod tests {
         let (_t, d) = dossier();
         let f = d.join("sous").join("config.toml");
         assert!(creer_config_par_defaut(&f).unwrap());
-        assert_eq!(charger(&f), Config::default());
+        assert_eq!(charger(&f), config_neuve());
     }
 
     #[test]
@@ -835,7 +864,6 @@ mod tests {
 
     #[test]
     fn config_par_defaut_texte_exact() {
-        // Le texte exact de `CONFIG_PAR_DEFAUT` du Python.
         assert_eq!(
             CONFIG_PAR_DEFAUT,
             "# Configuration de discord-rich-claude.\n\
@@ -844,15 +872,74 @@ mod tests {
              inactif_apres_min = 10\n\
              masquer_apres_min = 60\n\
              rotation_s = 20\n\
+             personnage = \"Runa\"\n\
              \n\
              [projets]\n\
              # Refusé par défaut : seuls ces dossiers (chemins complets) affichent leur nom.\n\
-             autorises = []\n"
+             autorises = []\n\
+             \n\
+             [personnages.\"Runa\"]\n\
+             reflechit = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/reflechit.gif\"\n\
+             construit = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/construit.gif\"\n\
+             pilote = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/pilote.gif\"\n\
+             attend = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/attend.gif\"\n\
+             dort = \"https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/dort.gif\"\n"
         );
     }
 
     fn table(texte: &str) -> toml::Table {
         texte.parse::<toml::Table>().unwrap()
+    }
+
+    #[test]
+    fn pack_livre_cinq_humeurs_sans_defaut() {
+        let pack = pack_livre();
+        assert_eq!(pack.defaut, None);
+        assert_eq!(pack.humeurs.len(), 5);
+        for h in Humeur::TOUTES {
+            let url = pack.image(h).unwrap();
+            assert_eq!(
+                url,
+                format!(
+                    "https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/{}.gif",
+                    h.cle()
+                )
+            );
+            assert!(url_valide(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn pack_livre_vise_un_tag() {
+        for h in Humeur::TOUTES {
+            let url = pack_livre().image(h).unwrap().to_string();
+            // https: / (vide) / hôte / compte / dépôt / référence / …
+            let reference = url.split('/').nth(5).unwrap();
+            let numero = reference.strip_prefix("runa-v").expect("un tag runa-v<n>");
+            assert!(
+                !numero.is_empty() && numero.chars().all(|c| c.is_ascii_digit()),
+                "{reference}"
+            );
+        }
+    }
+
+    #[test]
+    fn config_neuve_runa_active() {
+        let c = valider(&table(CONFIG_PAR_DEFAUT), None).unwrap();
+        assert_eq!(c, config_neuve());
+        for h in Humeur::TOUTES {
+            assert_eq!(c.image_personnage(h), pack_livre().image(h));
+        }
+    }
+
+    /// La config neuve de la spec 18.4 : aucun projet, pas de `client_id`,
+    /// Runa active.
+    fn config_neuve() -> Config {
+        Config {
+            personnage: Some(NOM_PACK_LIVRE.to_string()),
+            personnages: BTreeMap::from([(NOM_PACK_LIVRE.to_string(), pack_livre())]),
+            ..Config::default()
+        }
     }
 
     #[test]

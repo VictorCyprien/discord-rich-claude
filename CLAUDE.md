@@ -18,7 +18,7 @@ Le projet reste en français (code, tests, libellés, commits) : ne rien traduir
 - `sessions` : état des sessions, activités et humeurs (pur).
 - `carte` : construction de la carte (pur).
 - `tokens` : lecture des transcripts.
-- `config` : `config.toml` (dont les packs de personnage), relu quand il change.
+- `config` : `config.toml` (dont les packs de personnage), relu quand il change ; porte aussi le pack livré et le texte de la config neuve.
 - `serveur` : socket Unix, HTTP minimal, filtrage.
 - `presence` : Discord, avec un client IPC écrit à la main.
 - `journal` : `daemon.log` avec rotation, hook de panique.
@@ -40,7 +40,7 @@ Le projet reste en français (code, tests, libellés, commits) : ne rien traduir
 
 - Confidentialité : `serveur.filtrer` ne garde qu'une liste fermée de champs (`session_id`, `cwd`, `hook_event_name`, `tool_name`, `agent_id`, `transcript_path`, l'en-tête `X-Claude-Pid`). N'en ajouter un qu'avec une décision écrite dans la spec. Jamais de prompt, de `tool_input`, de chemin de fichier édité dans un log ou sur Discord.
 - Liste blanche des projets : refus par défaut, comparaison de chemins résolus, jamais de nom de dossier seul.
-- Personnages : une URL de pack est publique et part sur Discord telle quelle ; ni nom de pack ni URL dans le journal ; aucune image dans le dépôt.
+- Personnages : une URL de pack est publique et part sur Discord telle quelle ; ni nom de pack ni URL dans le journal ; aucune image dans le dépôt ; le pack livré (`config::pack_livre`) ne porte que des adresses taguées, et ne sert qu'à écrire `config.toml`.
 - Aucun accès réseau. Dépendances : liste fermée de crates : serde, serde_json (preserve_order), indexmap, toml, chrono, similar, libc, log, tray-icon, tao, ctrlc ; tempfile en dev. Aucune autre sans décision écrite.
 - `sessions` reste sans entrée-sortie ; `carte` aussi, sauf une résolution de chemin mise en cache par dossier (`nom_projet` : le volume qui porte un projet peut être mal monté, un `resoudre_cwd` non mis en cache bloquerait la boucle carte à 1 s).
 - Discord est mocké dans les tests (faux client, faux Discord IPC), le socket et `curl` sont réels.
