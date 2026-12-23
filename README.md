@@ -29,7 +29,7 @@ Prérequis : macOS, la toolchain Rust (`cargo`, installé via [rustup](https://r
    5. **Commande.** Il pose le lien `~/.local/bin/discord-rich-claude` vers le binaire du bundle. Il refuse, sans rien modifier, si une autre entrée occupe ce chemin. Un lien qui vise l'ancienne app est remplacé (« lien mis à jour »). Pour une migration depuis l'ancienne version Python, lance d'abord `uv tool uninstall discord-rich-claude`.
 
    Les sessions Claude Code déjà ouvertes prennent en compte les nouveaux hooks sans redémarrage (les hooks sont rechargés à chaud depuis les fichiers de settings).
-3. Renseigne `~/.config/discord-rich-claude/config.toml` :
+3. `install` a créé `~/.config/discord-rich-claude/config.toml` s'il n'existait pas. Complètes-y `client_id` et `projets.autorises`. L'extrait ci-dessous montre les lignes à compléter, au milieu de leurs voisines :
 
    ```toml
    client_id = "ton Application ID"
@@ -40,6 +40,8 @@ Prérequis : macOS, la toolchain Rust (`cargo`, installé via [rustup](https://r
    [projets]
    autorises = ["/chemin/complet/vers/un/projet"]
    ```
+
+   Garde le reste du fichier : dans une config créée par `install`, `personnage = "Runa"` et le bloc `[personnages."Runa"]` y sont déjà (voir [Personnages](#personnages)).
 
    La config est relue toute seule quand elle change. Sans `client_id`, le daemon journalise une seule erreur (« client_id absent : pas de connexion à Discord ») et n'affiche rien.
 
