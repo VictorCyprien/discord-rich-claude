@@ -614,3 +614,164 @@ Les règles de la section 10 et de `CLAUDE.md` valent : Discord mocké, aucun vr
 - La forme de l'humeur dans le code et l'endroit où vit la correspondance de 16.3, tant que `sessions` et `carte` restent pures.
 - Les types de `Carte` (l'image n'est plus une constante).
 - Les identifiants des lignes du menu.
+
+## 17. Amendement du 2026-12-22 : personnage original
+
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22.
+
+### 17.1 Intention et périmètre
+
+Demande de Victor (2026-12-22) : le lot annoncé en 16.9. L'app doit pouvoir livrer un personnage à elle, pour qu'une installation neuve ne reste pas sans image. Ce personnage doit faire penser à Deltarune, d'où vient le nom Clauderune. Victor veut aussi pouvoir en créer d'autres plus tard sans tout réinventer : la méthode est gardée dans un skill.
+
+Le lot se fait en trois chantiers. Cette section couvre les deux premiers, qui avancent ensemble : la fabrication a besoin d'une maison durable dès sa première image, et la sonde de 17.8 d'une adresse publique avant le premier tag.
+
+1. Le personnage, sa fabrication et le skill (17.2 à 17.6).
+2. L'hébergement des images (17.7).
+3. Le pack intégré au binaire : design à part, écrit quand les images sont en ligne. Aucun code de l'app ne change avant.
+
+Ordre de travail :
+
+1. Un dépôt git local, voisin de celui de l'app, créé par l'agent. Première tâche : y ranger le sprite retenu et les images des animations déjà faites, en PNG. Jusque-là ils ne sont que dans le compte PixelLab et dans un dossier temporaire.
+2. Le script, les planches, les réglages, les GIF, le skill : commits locaux.
+3. Victor crée le dépôt sur GitHub et pousse une branche. La licence (17.7) est dans le dépôt avant ce premier push.
+4. Sonde sur Discord (17.8), corrections, puis tag et preuve en vrai.
+
+Objectifs :
+
+- Un personnage original, cinq GIF, un par humeur de 16.3.
+- Une fabrication qu'on peut rejouer : mêmes entrées, mêmes images.
+- Un skill qui guide la création d'un autre personnage.
+- Des images en ligne, à des adresses dont le contenu ne change plus.
+
+Hors périmètre :
+
+- Le code de l'app (chantier 3). D'ici là, le mage s'utilise comme n'importe quel pack de 16.4, par le menu ou à la main.
+- Un deuxième personnage.
+- Le badge `logo` (16.2, point 7).
+
+À ne jamais produire :
+
+- Un personnage, un emblème, un sprite, une police ou une capture repris d'un jeu, Deltarune compris. L'hommage passe par des motifs redessinés (17.2). Même règle que 15.4 et 16.1.
+- Une image gardée sans que Victor l'ait vue et acceptée sur une planche (17.5).
+- Une consigne envoyée à PixelLab qui cite Victor, le projet ou un nom privé.
+- Une adresse d'image dont le contenu change : une image corrigée sort sous un nouveau tag (17.7).
+
+### 17.2 Le personnage
+
+Décisions de Victor, 2026-12-22, prises sur trois planches : 8 candidats ; 2 rendus × 4 décors ; 4 animations de sonde.
+
+- Son nom : Runa, pour la « rune » de Deltarune et de Clauderune. Ce n'est le nom d'aucun personnage du jeu. Il s'affichera dans le menu « Personnage » et s'écrit, en minuscules, dans l'adresse des images (17.7).
+- Un mage aux runes, chibi : capuche bleu marine à cornes claires, doublure orange, tunique orange, cape courte, bâton surmonté d'une étoile orange. Les couleurs rappellent celles de l'icône (15.4).
+- Sprite de 64 × 64 pixels, vu de face, généré par PixelLab. Rendu d'origine, détaillé et ombré. Le rendu à plat (aplats, 13 couleurs, contour épais) a été essayé et écarté par Victor.
+- Référence à Deltarune : le décor. Fond noir, deux grilles violettes qui défilent en diagonale, en sens inverse, l'une plus sombre que l'autre. Le script dessine ce décor (17.4) ; rien n'est repris du jeu. Écartés sur planche : un petit cœur rouge à côté du mage, une boîte de dialogue à bord blanc sous lui.
+- L'identifiant PixelLab du personnage n'est écrit dans aucun dépôt : il ouvre ses téléchargements sans autre clé. Le dépôt d'images garde les fichiers eux-mêmes (17.7), ce qui suffit à refaire le montage.
+
+Les cinq scènes. Le geste vient de l'animation, l'accessoire est ajouté au montage. Chaque ligne est une proposition tant que Victor ne l'a pas acceptée sur planche :
+
+| Humeur | Geste | Accessoire |
+|---|---|---|
+| `reflechit` | main au menton, tête penchée | une rune orange qui tourne au-dessus de la tête |
+| `construit` | lève le bâton, l'étoile lance un éclat | des étincelles orange |
+| `pilote` | bâton levé, bras tendu | trois familiers en orbite |
+| `attend` | regarde devant lui, se balance | un « ? » |
+| `dort` | yeux fermés, tête qui tombe | « Zzz » |
+
+- Un accessoire qui ne se lit pas à la plus petite taille d'affichage (17.5) est grossi ou retiré.
+- `attend` : le modèle d'animation « respiration » de PixelLab a été essayé et écarté par Victor (le visage saute sur l'avant-dernière image). Le geste se demande par une consigne écrite.
+- Les trois autres animations de sonde (`reflechit`, `construit`, `dort`) sont des candidates, pas des acquis : Victor les rejuge sur la planche des animations brutes. `pilote` n'a pas encore d'animation.
+- `defaut` n'est pas fourni : les cinq humeurs ont leur image.
+
+### 17.3 Format des GIF
+
+Valeurs de départ, tirées des maquettes. La sonde de 17.8 les confirme ou les corrige avant le premier tag.
+
+- Cadre carré, de côté multiple de 16 pixels (le pas de la grille) : 80 si tous les gestes y tiennent, sinon 96. Le même cadre pour les cinq GIF.
+- Agrandissement × 8 au plus proche voisin : 640 ou 768 pixels de côté. Jamais d'échelle non entière, jamais de lissage.
+- 16 images, 8 images par seconde, boucle infinie de 2 s. Chaque grille avance d'un pixel par image : la boucle est sans raccord.
+- Fond opaque, pas de transparence.
+- 64 couleurs au plus, sans tramage.
+- 500 Ko au plus par GIF. Maquette mesurée : 282 Ko en 640 × 640. Les sondes de 16.2 sont passées à 434 Ko.
+- Noms de fichiers : `<humeur>.gif`, avec les clés de 16.4.
+
+### 17.4 Fabrication
+
+Approche retenue (17.9) : l'IA anime, un script monte.
+
+1. Sprite : PixelLab, depuis une description. Plusieurs candidats, Victor choisit sur planche.
+2. Animation : PixelLab, une par humeur, vue de face seulement, 8 images, depuis une consigne qui ne décrit que le geste. Une animation ratée se relance, trois essais au plus par geste ; au-delà, l'agent propose à Victor le secours C de 17.9. La consigne et le mode qui ont marché sont notés dans le dépôt d'images.
+3. Montage : un script local, dans le dépôt d'images. Entrées : les images de l'animation (PNG), les accessoires (PNG dessinés au pixel), un fichier de réglages par personnage. Sortie : les cinq GIF au format de 17.3.
+4. Contrôle : le script vérifie ce qui se mesure (17.8). Victor juge le reste sur planche (17.5).
+
+- Le fichier de réglages dit, par humeur : quelles images garder et dans quel ordre, où poser l'accessoire à chaque image, où poser le sprite dans le cadre. Une animation qui ne revient pas à sa pose de départ se joue en aller-retour.
+- Le script n'ouvre aucune connexion. PixelLab est appelé par l'agent, par son serveur MCP ; les images téléchargées sont rangées dans le dépôt d'images avant le montage.
+- Mêmes entrées et mêmes réglages : mêmes GIF, comparés image par image.
+- Outil : `ffmpeg`, déjà sur la machine de Victor. Un autre outil ne s'ajoute qu'avec sa raison écrite dans le README du dépôt d'images. La liste fermée de crates de 7.5 ne vaut que pour l'app.
+- La règle « aucune image dans le dépôt » de `CLAUDE.md` reste vraie pour le dépôt de l'app.
+
+Constats du 2026-12-22, à porter dans le skill :
+
+- Depuis un texte, PixelLab ne dessine que des humanoïdes, ou un quadrupède d'après un modèle.
+- Le mode de génération par défaut ignore la consigne d'aplats. Un rendu à plat demande une variante, plus chère.
+- À 64 pixels, l'animation IA garde le personnage : capuche, cornes, bâton et tunique tiennent sur les 4 essais. À 32 pixels, sur un autre projet de Victor, elle avait dérivé.
+- L'IA ne dessine pas les accessoires : sa consigne ne prend que le mouvement.
+- Coûts constatés : 2 générations pour un sprite de 64 pixels, 1 à 3 pour une animation de face, 10 pour une variante. Dépensé pendant le design : 32 générations.
+- Droits, d'après les conditions de PixelLab lues le 2026-12-22 (mises à jour le 2026-10-30) : l'utilisateur garde la propriété de ce qu'il crée et peut l'utiliser, le modifier et le diffuser pour tout usage, sauf pour entraîner d'autres modèles sans leur accord écrit. Aucune mention de PixelLab n'est demandée. Rien n'est dit sur la fin d'un abonnement.
+- Conséquence : la licence CC BY 4.0 (17.7) laisse un tiers réutiliser les images, alors que les conditions de PixelLab interdisent d'entraîner un modèle avec. Les conditions ne disent pas comment les deux s'accordent. Le README du dépôt d'images dit d'où viennent les images et rappelle cette limite. Choix de rédaction.
+
+### 17.5 Planches
+
+- Une planche est une page HTML locale. Elle montre chaque image en grand, pixels nets, puis aux tailles de la carte Discord, lissées comme Discord les affiche, sur fond sombre et sur fond clair.
+- Trois moments : le choix du sprite, les animations brutes, les GIF finaux.
+- Tailles d'affichage : celles que mesure la sonde de 17.8. Avant elle : 120, 90 et 60 pixels.
+- La page qui fabrique une planche vit dans le dépôt d'images. Une planche produite n'y entre pas.
+
+### 17.6 Skill
+
+- Un skill de projet, dans le dépôt d'images, pour qu'il voyage avec le script et les sources. Choix de rédaction.
+- Il guide la création d'un personnage de bout en bout : description, candidats, choix, animations, réglages, montage, planches, contrôle, commit. Il s'arrête avant le tag et le push, qui reviennent à Victor.
+- Il porte les règles de 17.1 (« à ne jamais produire »), une validation de Victor par planche, les constats de 17.4 et les consignes qui ont marché pour le mage.
+- Dépenses : le coût est annoncé avant chaque série de générations. Jusqu'à 20 générations pour une série, l'agent annonce et lance ; au-delà, il attend l'accord de Victor. Choix de rédaction.
+- Il demande le serveur MCP PixelLab et `ffmpeg`. Sans l'un des deux, il le dit et s'arrête.
+- Il est essayé à froid avant d'être tenu pour bon : un agent qui ne connaît pas cette session s'en sert pour refaire le montage du mage depuis les fichiers rangés, sans rien générer. Ce qui le fait buter est corrigé dans le skill.
+- Il ne modifie pas l'app, n'écrit pas dans `config.toml` et ne pousse rien.
+
+### 17.7 Hébergement
+
+Décisions de Victor, 2026-12-22 : un dépôt GitHub public à part, `VictorCyprien/pixel-gifs`, pensé pour tous ses GIF, pas seulement ceux de cette app.
+
+- Il ne contient que des images originales, qui sont à Victor. Les personnages de jeux (16.1) n'y entrent pas : le dépôt est public et son historique ne s'efface pas.
+- Création du dépôt sur GitHub, tags et push : par Victor. L'agent crée le dépôt local et y commite (17.1).
+- Contenu : par personnage, les sources (sprite, images d'animation, accessoires), les réglages, les consignes qui ont marché, les cinq GIF. Plus le script, le skill, un README, les licences.
+- Licences : images en CC BY 4.0, script et skill en MIT, comme l'app.
+- Tags : un par personnage et par version, `<personnage>-v<n>`. Corriger un personnage ne change pas l'adresse des autres. Choix de rédaction.
+- Adresse d'une image : `https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/<personnage>-v<n>/<personnage>/<humeur>.gif`, le nom du personnage en minuscules. Pour Runa : `https://raw.githubusercontent.com/VictorCyprien/pixel-gifs/runa-v1/runa/reflechit.gif`, 85 caractères. Elle respecte 16.4 ; le script le vérifie (17.8).
+- Sous un tag, une adresse ne change plus de contenu. Une image corrigée sort sous un nouveau tag, et les packs qui la citent changent d'adresse. Raison : ce que Discord montre quand un fichier change sous la même adresse n'est pas connu (16.2).
+- L'adresse se lit depuis la carte (16.8) : le nom du compte GitHub et celui du dépôt sont visibles par qui regarde la carte, pour Victor comme pour tout utilisateur du pack.
+- Dépendance de fait : GitHub et Discord tolèrent cet usage sans le garantir. S'il cesse, la carte garde son texte et perd son image (16.2, point 9) ; la correction est de changer d'hébergeur, donc d'adresses.
+- Écartés : le dépôt de l'app (règle « aucune image », poids du dépôt, images liées aux versions de l'app) ; jsDelivr, GitHub Pages ou un stockage objet (un tiers ou une configuration de plus, sans besoin constaté).
+
+### 17.8 Contrôles et preuve
+
+- Le script mesure, à chaque montage : cinq fichiers présents, côté, nombre d'images, durée, boucle infinie, nombre de couleurs, poids, forme et longueur de l'adresse finale (règle de 16.4). Un écart fait échouer le montage.
+- Chaque contrôle est vu échouer une fois avant d'y croire : un GIF trop lourd, une adresse de 257 caractères, une humeur absente.
+- Sonde sur Discord, avant le premier tag, depuis une branche du dépôt d'images : le même GIF en cadre 80 et 96. Victor regarde, sur desktop et sur mobile : la taille réelle de l'image, sa netteté, son animation. Le résultat s'écrit ici, et 17.3 est corrigée s'il le faut.
+- Preuve en vrai, par Victor : le mage ajouté comme pack dans sa config avec les cinq adresses du tag ; chaque humeur vue sur Discord, sur desktop et sur mobile.
+- Aucun test n'est ajouté au dépôt de l'app : son code ne change pas.
+
+### 17.9 Approches
+
+Fabrication des GIF :
+
+- A. L'IA anime, un script monte. Coût : de petites variations du visage à surveiller, des boucles à régler.
+- B. Tout à la main : sprite fixe, rebond, clignement, accessoires. Aucune dérive. Coût : pas de vrai geste, et le même travail manuel à chaque nouveau personnage.
+- C. Une pose redessinée par l'IA pour chaque humeur, mouvement à la main. Permet de grands changements de pose. Coût : cinq fois plus cher, mouvement pauvre.
+
+Décision de Victor, 2026-12-22 : A. La sonde d'animation la soutient (17.4). C reste un secours pour une humeur dont le geste ne sort pas.
+
+### 17.10 Laissé au constructeur
+
+- Le langage et la forme du script et du fichier de réglages.
+- Le nom du skill et l'arborescence du dépôt d'images.
+- Le dessin exact de la grille et des accessoires, couleurs comprises, tant que Victor les accepte sur planche.
+- Le cadre, 80 ou 96.
+- Les consignes d'animation.
