@@ -49,7 +49,7 @@ Entrées que la spec implique et qui mordraient un utilisateur. Chacune a son te
   - `pub fn pack_livre() -> Pack` : cinq humeurs, `defaut: None`, adresse = base + `humeur.cle()` + `.gif`.
   - `pub const CONFIG_PAR_DEFAUT: &str` : le texte de la spec 18.4, à l'octet près.
 
-- [ ] **Étape 1 : écrire les tests rouges dans `src/config.rs`**
+- [x] **Étape 1 : écrire les tests rouges dans `src/config.rs`**
 
 ```rust
 #[test]
@@ -104,7 +104,7 @@ Modifier deux tests existants :
 - `config_par_defaut_texte_exact` : le texte attendu devient celui de la spec 18.4 (lignes de tête, `personnage = "Runa"` après `rotation_s = 20`, `[projets]`, puis `[personnages."Runa"]` et ses cinq lignes dans l'ordre `reflechit`, `construit`, `pilote`, `attend`, `dort`, une ligne vide avant chaque table, fin par `\n`). Le commentaire « du Python » disparaît.
 - `test_config_par_defaut_creee_et_refuse_tout` (nom gardé) : `charger(&f)` vaut le même `attendu` que `config_neuve_runa_active` (aucun projet, pas de `client_id`, Runa active).
 
-- [ ] **Étape 2 : écrire les tests rouges dans `src/projets.rs`**
+- [x] **Étape 2 : écrire les tests rouges dans `src/projets.rs`**
 
 Remplacer `config_absente_rendue_a_l_octet_pres` par :
 
@@ -134,21 +134,21 @@ fn config_neuve_relue_rendue_a_l_octet_pres() {
 }
 ```
 
-- [ ] **Étape 3 : lancer, voir échouer**
+- [x] **Étape 3 : lancer, voir échouer**
 
 Lancer : `cargo test --lib -- config:: projets::`
 Attendu : erreur de compilation (`pack_livre`, `NOM_PACK_LIVRE` inconnus).
 
-- [ ] **Étape 4 : implémenter dans `src/config.rs`**
+- [x] **Étape 4 : implémenter dans `src/config.rs`**
 
 `NOM_PACK_LIVRE`, une constante privée pour la base des adresses, `pack_livre()`, et le nouveau texte de `CONFIG_PAR_DEFAUT`. Le texte de la config neuve reste un texte fixe (`concat!`) ; les tests de l'étape 1 et 2 le lient au modèle. Commentaire de doc sur le modèle : il ne sert qu'à écrire dans `config.toml`, jamais à bâtir la carte (spec 18.3).
 
-- [ ] **Étape 5 : lancer, voir passer**
+- [x] **Étape 5 : lancer, voir passer**
 
 Lancer : `cargo test`, puis `cargo clippy --all-targets -- -D warnings`, puis `cargo fmt --check`.
 Attendu : tout vert, aucun avertissement.
 
-- [ ] **Étape 6 : commit**
+- [x] **Étape 6 : commit**
 
 ```bash
 git add src/config.rs src/projets.rs
@@ -172,7 +172,7 @@ git commit -m "feat: modèle du pack Runa et config neuve avec Runa active"
   - `choisir_personnage(&mut self, nom) -> Result<bool, ErreurEdition>` : `Some(NOM_PACK_LIVRE)` sans pack de ce nom dans le fichier insère `pack_livre()` puis le choisit (`Ok(true)`). Tout le reste comme aujourd'hui : un autre nom absent rend `PersonnageAbsent`, le pack du fichier n'est jamais remplacé.
 - `edition.rs` et `menu.rs` : aucun changement de code. `lignes_personnages` passe par `personnages()`, `editer` par `choisir_personnage` et `nom_personnage_libre`.
 
-- [ ] **Étape 1 : écrire les tests rouges dans `src/projets.rs`**
+- [x] **Étape 1 : écrire les tests rouges dans `src/projets.rs`**
 
 ```rust
 fn pack_perso() -> Pack {
@@ -237,7 +237,7 @@ fn nom_du_pack_livre_jamais_libre() {
 }
 ```
 
-- [ ] **Étape 2 : écrire les tests rouges dans `src/menu.rs`**
+- [x] **Étape 2 : écrire les tests rouges dans `src/menu.rs`**
 
 Modifier trois tests existants (la liste gagne « Runa ») :
 
@@ -269,7 +269,7 @@ fn lignes_personnages_cle_sans_bloc_invalide() {
 }
 ```
 
-- [ ] **Étape 3 : écrire les tests rouges dans `src/edition.rs`**
+- [x] **Étape 3 : écrire les tests rouges dans `src/edition.rs`**
 
 ```rust
 #[test]
@@ -347,21 +347,21 @@ fn ajouter_personnage_nomme_comme_le_pack_livre_alerte() {
 }
 ```
 
-- [ ] **Étape 4 : lancer, voir échouer**
+- [x] **Étape 4 : lancer, voir échouer**
 
 Lancer : `cargo test --lib -- projets:: menu:: edition::`
 Attendu : les tests nouveaux et modifiés échouent (liste sans « Runa », `PersonnageAbsent` au clic, nom `Runa` accepté). `cle_du_pack_livre_sans_bloc_reste_invalide` et `lignes_personnages_cle_sans_bloc_invalide` peuvent déjà passer : ils fixent un comportement à garder.
 
-- [ ] **Étape 5 : implémenter dans `src/projets.rs`**
+- [x] **Étape 5 : implémenter dans `src/projets.rs`**
 
 Les trois fonctions de la rubrique « Interfaces ». Mettre à jour leurs commentaires de doc (spec 18.5). Rien d'autre ne change : ni `lire`, ni `rendre`, ni `ecrire`, ni `relecture_fidele`.
 
-- [ ] **Étape 6 : lancer, voir passer**
+- [x] **Étape 6 : lancer, voir passer**
 
 Lancer : `cargo test`, puis `cargo clippy --all-targets -- -D warnings`, puis `cargo fmt --check`.
 Attendu : tout vert. `rendu_sans_personnage_inchange` et `edition_de_projet_garde_les_packs` passent sans avoir été modifiés.
 
-- [ ] **Étape 7 : commit**
+- [x] **Étape 7 : commit**
 
 ```bash
 git add src/projets.rs src/menu.rs src/edition.rs
@@ -378,7 +378,7 @@ git commit -m "feat: ligne Runa toujours proposée dans le menu Personnage"
 
 **Interfaces :** aucune.
 
-- [ ] **Étape 1 : README, section « Personnages »**
+- [x] **Étape 1 : README, section « Personnages »**
 
 Ton et personne du reste du README (tutoiement). À écrire :
 
@@ -391,15 +391,15 @@ Ton et personne du reste du README (tutoiement). À écrire :
 
 L'exemple `Chara`, le tableau des humeurs et les règles d'adresse ne changent pas.
 
-- [ ] **Étape 2 : `CLAUDE.md`, règle « Personnages »**
+- [x] **Étape 2 : `CLAUDE.md`, règle « Personnages »**
 
 Ajouter à la fin de la ligne : le pack livré (`config::pack_livre`) ne porte que des adresses taguées, et ne sert qu'à écrire `config.toml`.
 
-- [ ] **Étape 3 : vérifier**
+- [x] **Étape 3 : vérifier**
 
 Lancer : `grep -n "Aucun n'est fourni" README.md` (attendu : rien) et `cargo test` (attendu : vert, rien n'a changé dans le code).
 
-- [ ] **Étape 4 : commit**
+- [x] **Étape 4 : commit**
 
 ```bash
 git add README.md CLAUDE.md
@@ -413,3 +413,24 @@ git commit -m "docs: Runa livrée avec l'app, README et règle des personnages"
 - Relecture finale de la branche (sécurité et cohérence, modèle `opus`), une vague de corrections au plus.
 - Preuve en vrai, par Victor (spec 18.9) : choisir « Aucun », retirer son bloc `Runa` à la main, voir la ligne « Runa », la cliquer, retrouver le bloc et l'image sur Discord. En option : config de côté, `install`, lecture de la config créée, remise en place. La confirmation d'`install` revient à Victor.
 - La spec 18 est alignée sur le code, puis la branche est proposée à la fusion dans `develop`.
+
+## Exécution (2026-12-23)
+
+Les trois tâches sont faites, en sous-agents, chacune relue. Commits : `4ebf1b5` (tâche 1), `35172b7` (tâche 2), `0df7bcd` et `6153fa0` (tâche 3), `af60d12` et `b94a210` (vague de corrections après la relecture finale).
+
+Écarts au plan :
+
+- Tâche 2 : quatre tests existants que le plan ne nommait pas attendaient une liste sans « Runa » (`ajouter_personnage_cas`, `aller_retour_nom_a_caracteres_speciaux`, `personnages_tries_sans_casse`, `ajout_garde_une_modification_concurrente`). Seule leur attente a changé.
+- Tâche 3 : l'étape 3 de l'installation du README, que le plan ne citait pas, montrait un exemple de config sans Runa. Elle dit maintenant de changer deux lignes dans le fichier créé, sans l'écraser.
+- Relecture finale (sécurité et cohérence) : aucun défaut de comportement. Une vague de corrections, surtout de documentation : README (« Ce qui s'affiche », adresse visible, phrase sur le tag), spec 18 (quatre précisions, en-tête), et dans le code une condition morte de `menu.rs` retirée (le plan disait « aucun changement de code » dans ce fichier) et trois commentaires.
+- Après la re-relecture, trois phrases précisées à la main par le contrôleur (README : lien symbolique ; spec 18.1 et 18.5).
+
+Laissé exprès :
+
+- Le test `choisir_le_pack_livre_absent_ecrit_le_modele` cherche les lignes d'adresse dans tout le texte ; l'égalité exacte du pack est prouvée dans `projets`.
+- Les adresses gardent la forme courte (`…/runa-v1/…`) ; la forme `refs/tags/` est à étudier pour `runa-v2` (spec 18.3).
+- La protection des tags `runa-v*` sur le dépôt d'images reste à poser par Victor.
+
+Contrôles sur la tête de la branche : `cargo test` 453 passés, 0 échec, 5 ignorés ; `cargo clippy --all-targets -- -D warnings` et `cargo fmt --check` propres.
+
+Reste : la preuve en vrai, par Victor (spec 18.9).

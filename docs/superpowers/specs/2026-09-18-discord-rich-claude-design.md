@@ -810,7 +810,7 @@ Hors périmètre :
 
 - Une image dans le dépôt de l'app, ou un accès réseau du daemon. Le binaire ne porte que des adresses.
 - Une config existante modifiée sans un clic de son propriétaire. Une mise à jour de l'app ne change la carte de personne.
-- Une adresse du modèle qui vise une branche : seulement un tag, dont le contenu ne change plus (17.7).
+- Une adresse du modèle qui vise une branche : seulement un tag, qui n'est jamais déplacé (17.7, 18.3).
 
 ### 18.2 Décisions de Victor (2026-12-23)
 
@@ -879,7 +879,7 @@ Personnage ▸   ✓ Aucun
 
 - La ligne « Runa » est toujours dans la liste, triée avec les packs du fichier, sans marque. Si le fichier a un pack nommé exactement `Runa`, il n'y a qu'une ligne : celle du fichier. Le cas « aucun pack » de 16.6 n'existe plus.
 - Clic sur « Runa », pack `Runa` présent dans le fichier : un choix comme un autre (16.6). C'est le pack du fichier qui sert, même s'il diffère du modèle.
-- Clic sur « Runa », pack absent du fichier : une seule écriture ajoute le bloc du modèle et `personnage = "Runa"`. Journal : « personnage changé depuis le menu ». Cela vaut même s'il a été retiré à la main depuis la construction du menu (exception à 16.6).
+- Clic sur « Runa », pack absent du fichier : une seule écriture ajoute le bloc du modèle et `personnage = "Runa"`. Journal : « personnage changé depuis le menu ». Cela vaut même si le pack a été retiré à la main depuis la construction du menu (exception à 16.6).
 - « Aucun » retire la clé `personnage`. Le bloc reste dans le fichier.
 - « Ajouter un personnage… » avec le nom `Runa` (comparaison exacte) : « Ce personnage existe déjà. », que le pack soit dans le fichier ou non. Choix de rédaction : un nom que le menu affiche déjà n'est pas libre.
 - Un nom qui ne diffère que par la casse (`runa`) est un autre pack, comme en 16.4.
