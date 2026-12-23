@@ -18,7 +18,7 @@ Le projet reste en français (code, tests, libellés, commits) : ne rien traduir
 - `sessions` : état des sessions, activités et humeurs (pur).
 - `carte` : construction de la carte (pur).
 - `tokens` : lecture des transcripts.
-- `config` : `config.toml` (dont les packs de personnage), relu quand il change.
+- `config` : `config.toml` (dont les packs de personnage), relu quand il change ; porte aussi le pack livré et le texte de la config neuve.
 - `serveur` : socket Unix, HTTP minimal, filtrage.
 - `presence` : Discord, avec un client IPC écrit à la main.
 - `journal` : `daemon.log` avec rotation, hook de panique.
