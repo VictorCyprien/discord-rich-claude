@@ -946,16 +946,16 @@ mod tests {
         let (_dossier, config) = config_avec(DEUX_PACKS);
         assert_eq!(
             lignes_personnages(&config, None),
-            liste(&["Abel", "zoe"], Some("zoe"))
+            liste(&["Abel", "Runa", "zoe"], Some("zoe"))
         );
     }
 
     #[test]
     fn lignes_personnages_sans_pack() {
         let (dossier, config) = config_avec("[projets]\nautorises = []\n");
-        assert_eq!(lignes_personnages(&config, None), liste(&[], None));
+        assert_eq!(lignes_personnages(&config, None), liste(&["Runa"], None));
         let absent = dossier.path().join("absent.toml");
-        assert_eq!(lignes_personnages(&absent, None), liste(&[], None));
+        assert_eq!(lignes_personnages(&absent, None), liste(&["Runa"], None));
     }
 
     #[test]
@@ -988,7 +988,27 @@ mod tests {
         ));
         assert_eq!(
             lignes_personnages(&config, None),
-            liste(&["Abel", "zoe"], Some("zoe"))
+            liste(&["Abel", "Runa", "zoe"], Some("zoe"))
+        );
+    }
+
+    #[test]
+    fn lignes_personnages_pack_livre_du_fichier_une_seule_ligne() {
+        let (_dossier, config) = config_avec(
+            "personnage = \"Runa\"\n[personnages.Runa]\ndefaut = \"https://exemple.org/r.gif\"\n",
+        );
+        assert_eq!(
+            lignes_personnages(&config, None),
+            liste(&["Runa"], Some("Runa"))
+        );
+    }
+
+    #[test]
+    fn lignes_personnages_cle_sans_bloc_invalide() {
+        let (_dossier, config) = config_avec("personnage = \"Runa\"\n");
+        assert_eq!(
+            lignes_personnages(&config, None),
+            LignesPersonnages::Invalide
         );
     }
 }

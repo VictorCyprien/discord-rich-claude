@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 use crate::chemins::resoudre;
 use crate::config::{
-    Config, Pack, alias_valide, nom_affiche, resoudre_entree, url_valide, valider,
+    Config, NOM_PACK_LIVRE, Pack, alias_valide, nom_affiche, pack_livre, resoudre_entree,
+    url_valide, valider,
 };
 use crate::installation::ecrire_fichier_atomique;
 use crate::sessions::Humeur;
@@ -293,11 +294,14 @@ impl ConfigEditable {
         Ok(())
     }
 
-    /// Noms des packs, triés sans tenir compte de la casse, puis par nom exact.
+    /// Noms des packs du fichier et du pack livré (une seule ligne s'il y est déjà),
+    /// triés sans tenir compte de la casse, puis par nom exact (spec 18.5).
     pub fn personnages(&self) -> Vec<String> {
         let mut noms: Vec<String> = self.personnages.keys().cloned().collect();
-        // Tri stable : à casse près égale, l'ordre exact de la `BTreeMap` reste.
-        noms.sort_by_key(|n| n.to_lowercase());
+        if !self.personnages.contains_key(NOM_PACK_LIVRE) {
+            noms.push(NOM_PACK_LIVRE.to_string());
+        }
+        noms.sort_by_cached_key(|n| (n.to_lowercase(), n.clone()));
         noms
     }
 
@@ -305,12 +309,13 @@ impl ConfigEditable {
         self.personnage.as_deref()
     }
 
-    /// Nom saisi, rogné, s'il peut nommer un nouveau pack.
+    /// Nom saisi, rogné, s'il peut nommer un nouveau pack. Le nom du pack livré n'est
+    /// jamais libre : le menu l'affiche toujours (spec 18.5).
     pub fn nom_personnage_libre(&self, saisi: &str) -> Result<String, ErreurEdition> {
         let nom = saisi.trim();
         if !alias_valide(nom) {
             Err(ErreurEdition::NomInvalide)
-        } else if self.personnages.contains_key(nom) {
+        } else if nom == NOM_PACK_LIVRE || self.personnages.contains_key(nom) {
             Err(ErreurEdition::PersonnageExistant)
         } else {
             Ok(nom.to_string())
@@ -318,12 +323,17 @@ impl ConfigEditable {
     }
 
     /// Rend `false` si `nom` est déjà le personnage actif : rien à écrire.
+    /// Le pack livré, absent du fichier, y est recopié depuis le modèle ; celui du
+    /// fichier n'est jamais remplacé (spec 18.5).
     pub fn choisir_personnage(&mut self, nom: Option<&str>) -> Result<bool, ErreurEdition> {
         if nom == self.personnage_actif() {
             return Ok(false);
         }
-        if nom.is_some_and(|n| !self.personnages.contains_key(n)) {
-            return Err(ErreurEdition::PersonnageAbsent);
+        if let Some(n) = nom.filter(|n| !self.personnages.contains_key(*n)) {
+            if n != NOM_PACK_LIVRE {
+                return Err(ErreurEdition::PersonnageAbsent);
+            }
+            self.personnages.insert(n.to_string(), pack_livre());
         }
         self.personnage = nom.map(str::to_string);
         Ok(true)
@@ -1021,7 +1031,7 @@ defaut = \"https://exemple.org/s.gif\"
         let cible = home.path().join("sortie.toml");
         avec_packs(&[nom]).ecrire(&cible, h).unwrap();
         let relu = ConfigEditable::lire(&cible, h).unwrap();
-        assert_eq!(relu.personnages(), [nom]);
+        assert_eq!(relu.personnages(), [nom, "Runa"]);
         assert_eq!(relu.personnage_actif(), Some(nom));
     }
 
@@ -1067,7 +1077,7 @@ defaut = \"https://exemple.org/s.gif\"
         let mut c = vide();
         c.ajouter_personnage(" Chara ", " https://exemple.org/c.gif\n")
             .unwrap();
-        assert_eq!(c.personnages(), ["Chara"]);
+        assert_eq!(c.personnages(), ["Chara", "Runa"]);
         assert_eq!(c.personnage_actif(), Some("Chara"));
         assert_eq!(
             c.personnages["Chara"],
@@ -1142,10 +1152,13 @@ dort = \"https://exemple.org/d.gif\"
     #[test]
     fn personnages_tries_sans_casse() {
         let c = avec_packs(&["zoe", "Abel", "bob"]);
-        assert_eq!(c.personnages(), ["Abel", "bob", "zoe"]);
+        assert_eq!(c.personnages(), ["Abel", "bob", "Runa", "zoe"]);
         // La majuscule de "Zed" le mettrait avant "bob" dans un tri exact.
         let c = avec_packs(&["zoe", "Zed", "bob", "Bob", "Abel"]);
-        assert_eq!(c.personnages(), ["Abel", "Bob", "bob", "Zed", "zoe"]);
+        assert_eq!(
+            c.personnages(),
+            ["Abel", "Bob", "bob", "Runa", "Zed", "zoe"]
+        );
     }
 
     #[test]
@@ -1161,5 +1174,66 @@ dort = \"https://exemple.org/d.gif\"
             )
         );
         assert_eq!(ErreurEdition::PersonnageAbsent.message(), None);
+    }
+
+    fn pack_perso() -> Pack {
+        Pack {
+            defaut: Some("https://exemple.org/r.gif".into()),
+            ..Pack::default()
+        }
+    }
+
+    #[test]
+    fn personnages_liste_toujours_le_pack_livre() {
+        assert_eq!(vide().personnages(), ["Runa"]);
+        assert_eq!(
+            avec_packs(&["zoe", "Abel"]).personnages(),
+            ["Abel", "Runa", "zoe"]
+        );
+        // Le pack du fichier porte le nom du modèle : une seule ligne.
+        let mut c = vide();
+        c.personnages.insert("Runa".into(), pack_perso());
+        assert_eq!(c.personnages(), ["Runa"]);
+        // Autre casse : un autre pack, après le modèle.
+        let mut c = vide();
+        c.personnages.insert("runa".into(), pack_perso());
+        assert_eq!(c.personnages(), ["Runa", "runa"]);
+    }
+
+    #[test]
+    fn choisir_le_pack_livre_absent_recopie_le_modele() {
+        let mut c = vide();
+        assert_eq!(c.choisir_personnage(Some("Runa")), Ok(true));
+        assert_eq!(c.personnage_actif(), Some("Runa"));
+        assert_eq!(c.personnages["Runa"], crate::config::pack_livre());
+        // Config absente puis clic « Runa » : le texte de la config neuve.
+        assert_eq!(c.rendre(), crate::config::CONFIG_PAR_DEFAUT);
+        assert_eq!(c.choisir_personnage(Some("Runa")), Ok(false));
+    }
+
+    #[test]
+    fn choisir_le_pack_livre_present_garde_celui_du_fichier() {
+        let mut c = vide();
+        c.personnages.insert("Runa".into(), pack_perso());
+        assert_eq!(c.choisir_personnage(Some("Runa")), Ok(true));
+        assert_eq!(c.personnages["Runa"], pack_perso());
+        // « Aucun » retire la clé, le bloc reste.
+        assert_eq!(c.choisir_personnage(None), Ok(true));
+        assert_eq!(c.personnages["Runa"], pack_perso());
+    }
+
+    #[test]
+    fn nom_du_pack_livre_jamais_libre() {
+        let mut c = vide();
+        assert_eq!(
+            c.nom_personnage_libre(" Runa "),
+            Err(ErreurEdition::PersonnageExistant)
+        );
+        assert_eq!(
+            c.ajouter_personnage("Runa", "https://exemple.org/r.gif"),
+            Err(ErreurEdition::PersonnageExistant)
+        );
+        assert_eq!(c.rendre(), vide().rendre());
+        assert_eq!(c.nom_personnage_libre("runa"), Ok("runa".to_string()));
     }
 }
