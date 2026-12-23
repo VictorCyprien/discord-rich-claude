@@ -617,7 +617,7 @@ Les règles de la section 10 et de `CLAUDE.md` valent : Discord mocké, aucun vr
 
 ## 17. Amendement du 2026-12-22 : personnage original
 
-Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22.
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-22. Chantiers 1 et 2 faits le 2026-12-23 (tag `runa-v1` du dépôt d'images, preuve en 17.8) ; le chantier 3 reste à concevoir.
 
 ### 17.1 Intention et périmètre
 
@@ -760,7 +760,9 @@ Décisions de Victor, 2026-12-22 : un dépôt GitHub public à part, `VictorCypr
 - Sonde sur Discord, avant le premier tag, depuis une branche du dépôt d'images : le même GIF en cadre 80 et 96. Victor regarde, sur desktop et sur mobile : la taille réelle de l'image, sa netteté, son animation. Le résultat s'écrit ici, et 17.3 est corrigée s'il le faut.
 - Résultat de la sonde, 2026-12-23 : `reflechit` en cadre 80 (359 011 octets) et en cadre 96 (469 115 octets), servi depuis la branche `sonde` du dépôt d'images. Sur desktop et sur mobile, l'image est animée et nette dans les deux cadres. Victor retient le cadre 96 : moins zoomé, on voit mieux le contour du personnage. La taille réelle à l'écran n'a pas été mesurée (le même rapport que l'image de base sur le portail des développeurs Discord) : les tailles de planche de 17.5 restent 120, 90 et 60. Le GIF le plus lourd vu passer sur Discord fait donc 469 115 octets ; la limite de 500 Ko de 17.3 est gardée.
 - Preuve en vrai, par Victor : Runa ajoutée comme pack dans sa config avec les cinq adresses du tag ; chaque humeur vue sur Discord, sur desktop et sur mobile.
+- Preuve faite le 2026-12-23. Le tag `runa-v1` est sur le commit `1401e5e` du dépôt d'images. Les cinq adresses du tag répondent et servent les GIF du tag, comparés octet pour octet. Victor a vu les cinq humeurs sur Discord, sur desktop et sur mobile.
 - Aucun test n'est ajouté au dépôt de l'app : son code ne change pas.
+- Défauts connus du dépôt d'images, laissés exprès après la relecture finale du 2026-12-23 (deux relecteurs, sécurité et cohérence ; une vague de corrections relue). À traiter avant d'accepter une contribution d'un tiers : `planche.py` suit les liens symboliques sous `planches/`, et `planche.py sprites` supprime ses propres entrées s'il les lit dans `planches/sprites/` ; un `reglages.toml` peut faire afficher des séquences de contrôle au terminal ; `lire_png` accepte un PNG tronqué très court, ou suivi d'un second PNG énorme qui fait gonfler `ffmpeg` en mémoire. Sans urgence : `monter.py --sortie` avec une table `[humeurs]` vide rend « 0 GIF conformes » ; le skill ne nomme pas le README parmi les fichiers à commiter, propose un `git checkout` qui ne rend rien pour un personnage pas encore commité, et compte « une génération » pour un essai là où il faut lire « un lancement d'animation » ; son contrôle des blocs d'un PNG rend « propre » pour un fichier vide ; le README mêle tutoiement et vouvoiement ; la version minimale de `ffmpeg` n'est pas écrite.
 
 ### 17.9 Approches
 

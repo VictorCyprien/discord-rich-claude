@@ -1,6 +1,6 @@
 # Personnage original (Runa) — plan d'implémentation
 
-> **Pour les agents :** sous-skill requise : superpowers:subagent-driven-development (recommandée) ou superpowers:executing-plans, tâche par tâche. Les étapes utilisent des cases à cocher (`- [ ]`).
+> **Pour les agents :** sous-skill requise : superpowers:subagent-driven-development (recommandée) ou superpowers:executing-plans, tâche par tâche. Les étapes utilisent des cases à cocher (`- [x]`).
 
 **But :** livrer Runa, le mage original, en cinq GIF (un par humeur), fabriqués par un script rejouable, rangés dans le dépôt public `pixel-gifs`, avec un skill pour créer d'autres personnages.
 
@@ -35,9 +35,9 @@
 
 ### Préparation (fil principal, dépôt de l'app)
 
-- [ ] Dans la spec, ligne d'état de la section 17 : « Validée par Victor le 2026-12-22. »
-- [ ] Commit : `docs: spec 17, personnage original` (fichier de la spec seul).
-- [ ] Copier ce plan dans `docs/superpowers/plans/2026-12-22-personnage-original.md`, commit `docs: plan du personnage original`.
+- [x] Dans la spec, ligne d'état de la section 17 : « Validée par Victor le 2026-12-22. »
+- [x] Commit : `docs: spec 17, personnage original` (fichier de la spec seul).
+- [x] Copier ce plan dans `docs/superpowers/plans/2026-12-22-personnage-original.md`, commit `docs: plan du personnage original`.
 
 ### Tâche 1 : dépôt local et mise à l'abri des sources (fil principal)
 
@@ -47,10 +47,10 @@ Le fil principal la mène lui-même : elle a besoin des identifiants PixelLab, q
 - Créer : `README.md` (trois lignes : ce qu'est le dépôt, images originales seulement, licences), `LICENSE` (MIT, « Copyright (c) 2026 Victor CYPRIEN »), `LICENSE-IMAGES.md` (CC BY 4.0, lien vers le texte officiel, portée : tout fichier image du dépôt), `.gitignore` (`planches/`, `__pycache__/`).
 - Créer : `runa/sources/sprite.png` (64 × 64), `runa/sources/animations/<geste>/00.png` à `08.png` pour `reflechit`, `construit`, `dort` (9 images de 88 × 88 chacune).
 
-- [ ] `git init -b main ../pixel-gifs`.
-- [ ] Télécharger l'archive du personnage retenu dans un dossier vide du scratchpad, l'extraire, copier les seules images utiles. L'animation `attend` écartée par Victor n'est pas copiée.
-- [ ] Vérifier : `ffprobe` donne 64 × 64 pour le sprite et 88 × 88 pour chacune des 27 images ; aucun autre fichier que ceux listés.
-- [ ] Commit : `chore: dépôt, licences, sources de Runa`.
+- [x] `git init -b main ../pixel-gifs`.
+- [x] Télécharger l'archive du personnage retenu dans un dossier vide du scratchpad, l'extraire, copier les seules images utiles. L'animation `attend` écartée par Victor n'est pas copiée.
+- [x] Vérifier : `ffprobe` donne 64 × 64 pour le sprite et 88 × 88 pour chacune des 27 images ; aucun autre fichier que ceux listés.
+- [x] Commit : `chore: dépôt, licences, sources de Runa`.
 
 ### Tâche 2 : images et décor
 
@@ -63,7 +63,7 @@ Le fil principal la mène lui-même : elle a besoin des identifiants PixelLab, q
 - `images.py` : `Image(largeur: int, hauteur: int, rgba: bytes)` (dataclass figée, lignes de haut en bas) ; `unie(largeur, hauteur, couleur: tuple[int, int, int, int]) -> Image` ; `pixel(image, x, y) -> tuple[int, int, int, int]` ; `lire_png(chemin: Path) -> Image` (par `ffmpeg -f rawvideo -pix_fmt rgba`) ; `ecrire_png(image: Image, chemin: Path) -> None` ; `poser(fond: Image, calque: Image, x: int, y: int) -> Image` (alpha par-dessus, ce qui dépasse du fond est ignoré) ; `opaque_hors(calque: Image, x: int, y: int, largeur: int, hauteur: int) -> bool` (vrai si un pixel d'alpha non nul tombe hors du cadre).
 - `decor.py` : `PAS = 16`, `FOND = (0, 0, 0, 255)`, `CLAIR = (0x6A, 0x1F, 0x8F, 255)`, `SOMBRE = (0x2C, 0x0D, 0x3D, 255)` ; `grille(cote: int, n: int) -> Image`.
 
-- [ ] **Étape 1 : tests rouges.**
+- [x] **Étape 1 : tests rouges.**
 
 ```python
 # test_decor.py
@@ -97,10 +97,10 @@ def test_aller_retour_png(self):   # ecrire_png puis lire_png, dans tempfile, im
 def test_lire_png_d_un_fichier_absent_leve(self):   # FileNotFoundError, sans attendre le délai
 ```
 
-- [ ] **Étape 2 :** lancer la suite, voir chaque test échouer (module absent).
-- [ ] **Étape 3 :** écrire `format.py`, `images.py`, `decor.py`. Grille : un pixel est clair si `(x - n) % 16 == 0` ou `(y - n) % 16 == 0` ; sombre si `(x + n - 8) % 16 == 0` ou `(y + n - 8) % 16 == 0` ; le clair l'emporte.
-- [ ] **Étape 4 :** suite verte, nombres notés.
-- [ ] **Étape 5 :** commit `feat: images et grille de combat`.
+- [x] **Étape 2 :** lancer la suite, voir chaque test échouer (module absent).
+- [x] **Étape 3 :** écrire `format.py`, `images.py`, `decor.py`. Grille : un pixel est clair si `(x - n) % 16 == 0` ou `(y - n) % 16 == 0` ; sombre si `(x + n - 8) % 16 == 0` ou `(y + n - 8) % 16 == 0` ; le clair l'emporte.
+- [x] **Étape 4 :** suite verte, nombres notés.
+- [x] **Étape 5 :** commit `feat: images et grille de combat`.
 
 ### Tâche 3 : réglages et montage
 
@@ -134,7 +134,7 @@ devant = true                   # 1 booléen, ou 16
 
 Messages de `ErreurReglages`, au caractère près : `version doit être un entier d'au moins 1` ; `cadre doit valoir 80 ou 96` ; `clé inconnue : <clé>` ; `humeur inconnue : <clé>` ; `<humeur> : ordre doit compter 16 images` ; `<humeur> : image <n> absente de l'animation` ; `<humeur> : accessoire introuvable : <nom>` ; `<humeur> : positions doit compter 1 ou 16 entrées` ; `<humeur> : devant doit être un booléen ou 16 booléens` ; `<humeur> : tenue doit être un entier d'au moins 1`.
 
-- [ ] **Étape 1 : tests rouges.**
+- [x] **Étape 1 : tests rouges.**
 
 ```python
 # test_reglages.py
@@ -160,10 +160,10 @@ def test_meme_entree_meme_gif(self):             # deux montages, lire_gif des d
 def test_reglages_faux_n_ecrit_rien(self):       # monter.py sur des réglages refusés : code 1, dossier de sortie vide
 ```
 
-- [ ] **Étape 2 :** voir chaque test échouer.
-- [ ] **Étape 3 :** écrire les trois fichiers. Pile d'une image `i` : `grille(cadre, i)`, accessoires à `devant[i]` faux, image source `ordre[i]` posée en `sprite`, accessoires à `devant[i]` vrai. Image d'accessoire : `images[(i // tenue) % len(images)]`. GIF : images brutes envoyées à `ffmpeg` par son entrée standard (`-f rawvideo -pix_fmt rgba -s CxC -r 8 -i -`), filtre `scale=iw*8:ih*8:flags=neighbor,split[a][b];[a]palettegen=max_colors=64:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none`, sortie `-loop 0`.
-- [ ] **Étape 4 :** suite verte, nombres notés.
-- [ ] **Étape 5 :** commit `feat: réglages et montage des GIF`.
+- [x] **Étape 2 :** voir chaque test échouer.
+- [x] **Étape 3 :** écrire les trois fichiers. Pile d'une image `i` : `grille(cadre, i)`, accessoires à `devant[i]` faux, image source `ordre[i]` posée en `sprite`, accessoires à `devant[i]` vrai. Image d'accessoire : `images[(i // tenue) % len(images)]`. GIF : images brutes envoyées à `ffmpeg` par son entrée standard (`-f rawvideo -pix_fmt rgba -s CxC -r 8 -i -`), filtre `scale=iw*8:ih*8:flags=neighbor,split[a][b];[a]palettegen=max_colors=64:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none`, sortie `-loop 0`.
+- [x] **Étape 4 :** suite verte, nombres notés.
+- [x] **Étape 5 :** commit `feat: réglages et montage des GIF`.
 
 ### Tâche 4 : contrôles et adresse
 
@@ -179,7 +179,7 @@ def test_reglages_faux_n_ecrit_rien(self):       # monter.py sur des réglages r
 
 Messages d'écart, au caractère près : `<humeur>.gif absent` ; `<humeur> : côté <n>, attendu <m>` ; `<humeur> : <n> images, attendu 16` ; `<humeur> : durée <n> cs, attendu 200` ; `<humeur> : boucle finie` ; `<humeur> : <n> couleurs, 64 au plus` ; `<humeur> : <n> octets, <max> au plus` (500000 par défaut) ; `<humeur> : adresse invalide`.
 
-- [ ] **Étape 1 : tests rouges.**
+- [x] **Étape 1 : tests rouges.**
 
 ```python
 def test_gif_conforme_sans_ecart(self):
@@ -203,10 +203,10 @@ def test_humeur_absente_vue_echouer(self):   # dossier à quatre GIF : controler
 def test_monter_sort_en_1_sur_un_ecart(self):   # sous-processus, réglages d'essai à quatre humeurs
 ```
 
-- [ ] **Étape 2 :** voir chaque test échouer.
-- [ ] **Étape 3 :** écrire `controles.py`, brancher `monter.py`.
-- [ ] **Étape 4 :** suite verte, nombres notés.
-- [ ] **Étape 5 :** commit `feat: contrôles des GIF et de l'adresse`.
+- [x] **Étape 2 :** voir chaque test échouer.
+- [x] **Étape 3 :** écrire `controles.py`, brancher `monter.py`.
+- [x] **Étape 4 :** suite verte, nombres notés.
+- [x] **Étape 5 :** commit `feat: contrôles des GIF et de l'adresse`.
 
 ### Tâche 5 : accessoires en cartes de pixels
 
@@ -222,9 +222,9 @@ Un accessoire se dessine dans un fichier texte, relisible et comparable ; le PNG
 
 Forme d'une carte : des lignes de légende `<symbole> = #RRGGBB` ou `<symbole> = transparent`, une ligne vide, puis le dessin, un symbole par pixel. Messages : `ligne <n> : largeur inégale` ; `symbole inconnu : <c>` ; `légende invalide : <ligne>` ; `dessin vide`.
 
-- [ ] **Étape 1 : tests rouges.** `test_carte_lue` (carte 3 × 2, deux couleurs et du transparent : chaque pixel comparé) ; `test_cartes_refusees` (un sous-test par message) ; `test_dessiner_ecrit_le_png` (sous-processus dans `tempfile`, `lire_png` égal à `lire_carte`) ; `test_chaque_png_d_accessoire_suit_sa_carte` (pour chaque `*/accessoires/*.txt` du dépôt : le PNG voisin existe et lui est égal ; passe à vide tant qu'aucun accessoire n'existe).
-- [ ] **Étape 2 :** voir chaque test échouer. **Étape 3 :** écrire. **Étape 4 :** suite verte, nombres notés.
-- [ ] **Étape 5 :** commit `feat: accessoires dessinés en cartes de pixels`.
+- [x] **Étape 1 : tests rouges.** `test_carte_lue` (carte 3 × 2, deux couleurs et du transparent : chaque pixel comparé) ; `test_cartes_refusees` (un sous-test par message) ; `test_dessiner_ecrit_le_png` (sous-processus dans `tempfile`, `lire_png` égal à `lire_carte`) ; `test_chaque_png_d_accessoire_suit_sa_carte` (pour chaque `*/accessoires/*.txt` du dépôt : le PNG voisin existe et lui est égal ; passe à vide tant qu'aucun accessoire n'existe).
+- [x] **Étape 2 :** voir chaque test échouer. **Étape 3 :** écrire. **Étape 4 :** suite verte, nombres notés.
+- [x] **Étape 5 :** commit `feat: accessoires dessinés en cartes de pixels`.
 
 ### Tâche 6 : planches
 
@@ -238,9 +238,9 @@ Forme d'une carte : des lignes de légende `<symbole> = #RRGGBB` ou `<symbole> =
 
 Chaque vignette montre l'image en grand, pixels nets (`image-rendering: pixelated`), une carte à la façon de Discord sur fond sombre, puis l'image à chaque taille demandée, lissée, sur fond sombre et sur fond clair. Aucune ressource chargée depuis le réseau.
 
-- [ ] **Étape 1 : tests rouges.** `test_page_cite_chaque_image_a_chaque_taille` (pour 2 vignettes et `(120, 60)` : chaque `source` paraît, avec `width="120"` et `width="60"`) ; `test_page_sans_ressource_distante` (ni `http://` ni `https://` dans la page) ; `test_legende_echappee` (une légende `<b>` sort en `&lt;b&gt;`) ; `test_finale_ecrit_sous_planches` (sous-processus sur le personnage d'essai : le chemin imprimé est sous `planches/`, le fichier existe) ; `test_planches_ignorees_par_git` (`.gitignore` contient la ligne `planches/`).
-- [ ] **Étape 2 :** voir chaque test échouer. **Étape 3 :** écrire. **Étape 4 :** suite verte, nombres notés.
-- [ ] **Étape 5 :** commit `feat: planches de choix`.
+- [x] **Étape 1 : tests rouges.** `test_page_cite_chaque_image_a_chaque_taille` (pour 2 vignettes et `(120, 60)` : chaque `source` paraît, avec `width="120"` et `width="60"`) ; `test_page_sans_ressource_distante` (ni `http://` ni `https://` dans la page) ; `test_legende_echappee` (une légende `<b>` sort en `&lt;b&gt;`) ; `test_finale_ecrit_sous_planches` (sous-processus sur le personnage d'essai : le chemin imprimé est sous `planches/`, le fichier existe) ; `test_planches_ignorees_par_git` (`.gitignore` contient la ligne `planches/`).
+- [x] **Étape 2 :** voir chaque test échouer. **Étape 3 :** écrire. **Étape 4 :** suite verte, nombres notés.
+- [x] **Étape 5 :** commit `feat: planches de choix`.
 
 ### Tâche 7 : Runa, les cinq GIF (fil principal, avec Victor)
 
@@ -249,14 +249,14 @@ Tâche d'art, pas de sous-agent : chaque image passe sous l'œil de Victor (17.1
 **Fichiers :**
 - Créer : `runa/sources/animations/pilote/`, `runa/sources/animations/attend/` (et tout geste refait), `runa/accessoires/<nom>.txt` et `.png`, `runa/reglages.toml`, `runa/consignes.md`, `runa/<humeur>.gif` × 5
 
-- [ ] Planche `animations runa` : Victor juge `reflechit`, `construit`, `dort`.
-- [ ] Annoncer le coût, puis générer `pilote` (bâton levé, bras tendu) et `attend` (regarde devant lui, se balance ; consigne écrite, pas le modèle « respiration »), et refaire tout geste refusé. Vue de face, 8 images. Trois essais au plus par geste, puis proposer le secours C à Victor.
-- [ ] Ranger les images acceptées ; écrire `consignes.md` : pour chaque geste, la consigne, le mode, le nombre d'essais, ce qui a raté. Aucun identifiant PixelLab.
-- [ ] Dessiner les accessoires en cartes : rune orange (4 images pour la rotation), étincelles, familier, « ? », « Zzz ». Les traits font 2 pixels au moins.
-- [ ] Choisir le cadre : 80 si `monter.py runa --cadre 80` passe sans « sprite coupé », sinon 96. Écrire `reglages.toml` (aller-retour pour un geste qui ne revient pas à sa pose).
-- [ ] `python3 outils/monter.py runa` : sortie attendue `5 GIF conformes`, code 0.
-- [ ] Planche `finale runa` : Victor accepte ou corrige chaque scène. Un accessoire illisible à la plus petite taille est grossi ou retiré.
-- [ ] Suite complète verte (dont `test_chaque_png_d_accessoire_suit_sa_carte`), nombres notés. Commit `feat: Runa, cinq humeurs`.
+- [x] Planche `animations runa` : Victor juge `reflechit`, `construit`, `dort`.
+- [x] Annoncer le coût, puis générer `pilote` (bâton levé, bras tendu) et `attend` (regarde devant lui, se balance ; consigne écrite, pas le modèle « respiration »), et refaire tout geste refusé. Vue de face, 8 images. Trois essais au plus par geste, puis proposer le secours C à Victor.
+- [x] Ranger les images acceptées ; écrire `consignes.md` : pour chaque geste, la consigne, le mode, le nombre d'essais, ce qui a raté. Aucun identifiant PixelLab.
+- [x] Dessiner les accessoires en cartes : rune orange (4 images pour la rotation), étincelles, familier, « ? », « Zzz ». Les traits font 2 pixels au moins.
+- [x] Choisir le cadre : 80 si `monter.py runa --cadre 80` passe sans « sprite coupé », sinon 96. Écrire `reglages.toml` (aller-retour pour un geste qui ne revient pas à sa pose).
+- [x] `python3 outils/monter.py runa` : sortie attendue `5 GIF conformes`, code 0.
+- [x] Planche `finale runa` : Victor accepte ou corrige chaque scène. Un accessoire illisible à la plus petite taille est grossi ou retiré.
+- [x] Suite complète verte (dont `test_chaque_png_d_accessoire_suit_sa_carte`), nombres notés. Commit `feat: Runa, cinq humeurs`.
 
 ### Tâche 8 : README et licences
 
@@ -266,9 +266,9 @@ Tâche d'art, pas de sous-agent : chaque image passe sous l'œil de Victor (17.1
 
 Contenu, dans cet ordre : ce qu'est le dépôt (images originales seulement) ; Runa, ses cinq GIF et leurs adresses sous `runa-v1` ; l'exemple de pack à coller dans `config.toml` de l'app (forme de 16.4, nom `Runa`, les cinq clés) ; refaire les GIF (`python3 outils/monter.py runa`) et lancer les tests ; outils requis et la raison de Python (tests, lecture du TOML et des octets du GIF, sans paquet à installer) ; licences (images CC BY 4.0, code MIT) ; origine des images (générées avec PixelLab, puis montées par le script) et la limite de leurs conditions : pas d'entraînement d'un autre modèle sans leur accord écrit ; règle des tags (`<personnage>-v<n>`, une adresse taguée ne change plus).
 
-- [ ] **Étape 1 : tests rouges.** `test_adresses_du_readme_sont_celles_du_script` (les cinq `adresse("runa", 1, h)` paraissent telles quelles) ; `test_pack_d_exemple_valide` (le bloc TOML du README se lit avec `tomllib` : `personnage == "Runa"`, cinq clés, chaque valeur passe `adresse_valide`) ; `test_readme_sans_identifiant_pixellab` (aucun motif d'UUID dans `README.md` ni dans `runa/consignes.md`).
-- [ ] **Étape 2 :** voir échouer. **Étape 3 :** écrire le README. **Étape 4 :** suite verte, nombres notés.
-- [ ] **Étape 5 :** commit `docs: README, adresses et licences`.
+- [x] **Étape 1 : tests rouges.** `test_adresses_du_readme_sont_celles_du_script` (les cinq `adresse("runa", 1, h)` paraissent telles quelles) ; `test_pack_d_exemple_valide` (le bloc TOML du README se lit avec `tomllib` : `personnage == "Runa"`, cinq clés, chaque valeur passe `adresse_valide`) ; `test_readme_sans_identifiant_pixellab` (aucun motif d'UUID dans `README.md` ni dans `runa/consignes.md`).
+- [x] **Étape 2 :** voir échouer. **Étape 3 :** écrire le README. **Étape 4 :** suite verte, nombres notés.
+- [x] **Étape 5 :** commit `docs: README, adresses et licences`.
 
 ### Tâche 9 : skill `creer-personnage`
 
@@ -279,20 +279,20 @@ Contenu, dans cet ordre : ce qu'est le dépôt (images originales seulement) ; R
 
 Contenu exigé par 17.6 : le déroulé (description, candidats, choix sur planche, animations, réglages, accessoires, montage, planche finale, contrôle, commit) avec les commandes des tâches 3 à 6 ; l'arrêt avant le tag et le push ; les règles de 17.1 ; la règle de dépense ; les constats de 17.4 ; un renvoi à `runa/consignes.md` comme exemple ; les deux prérequis (serveur MCP PixelLab, `ffmpeg`), avec l'arrêt s'il en manque un ; ce que le skill ne fait pas (modifier l'app, écrire dans `config.toml`, pousser).
 
-- [ ] Essai sans le skill d'abord (writing-skills) : un sous-agent neuf reçoit « refais le montage de Runa depuis les fichiers du dépôt, sans rien générer » ; noter où il bute.
-- [ ] Écrire le skill.
-- [ ] Essai à froid avec le skill : un sous-agent neuf, même consigne, dans une copie du dépôt sans les GIF. Réussite : `5 GIF conformes`, et `lire_gif` de ses GIF égal à celui des GIF commités, sans aucun appel à PixelLab. Ce qui le fait buter est corrigé, puis l'essai est rejoué.
-- [ ] Commit `feat: skill creer-personnage`.
+- [x] Essai sans le skill d'abord (writing-skills) : un sous-agent neuf reçoit « refais le montage de Runa depuis les fichiers du dépôt, sans rien générer » ; noter où il bute.
+- [x] Écrire le skill.
+- [x] Essai à froid avec le skill : un sous-agent neuf, même consigne, dans une copie du dépôt sans les GIF. Réussite : `5 GIF conformes`, et `lire_gif` de ses GIF égal à celui des GIF commités, sans aucun appel à PixelLab. Ce qui le fait buter est corrigé, puis l'essai est rejoué.
+- [x] Commit `feat: skill creer-personnage`.
 
 ### Tâche 10 : sonde sur Discord, tag, preuve (Victor)
 
-- [ ] Fil principal : `python3 outils/monter.py runa --humeur reflechit --cadre 80 --sortie sonde/80` puis `--cadre 96 --sortie sonde/96`, sur une branche locale `sonde` ; commit.
-- [ ] Victor : crée `VictorCyprien/pixel-gifs` sur GitHub, pousse `main` et `sonde`.
-- [ ] Victor : ajoute les deux adresses de la branche `sonde` comme personnages par le menu, regarde sur desktop et sur mobile. Réponses par AskUserQuestion : taille de l'image à l'écran, netteté, animation, cadre préféré.
-- [ ] Fil principal : écrire le résultat dans la spec (17.8, et 17.3 si une valeur change), corriger `cadre` et les tailles par défaut des planches, remonter s'il le faut ; commits dans les deux dépôts.
-- [ ] Victor : tag `runa-v1` sur `main`, push du tag.
-- [ ] Preuve en vrai, par Victor : pack `Runa` dans sa config avec les cinq adresses du tag ; chaque humeur vue sur Discord, desktop et mobile.
-- [ ] Fil principal : cocher ce plan, noter la preuve dans la spec.
+- [x] Fil principal : `python3 outils/monter.py runa --humeur reflechit --cadre 80 --sortie sonde/80` puis `--cadre 96 --sortie sonde/96`, sur une branche locale `sonde` ; commit.
+- [x] Victor : crée `VictorCyprien/pixel-gifs` sur GitHub, pousse `main` et `sonde`.
+- [x] Victor : ajoute les deux adresses de la branche `sonde` comme personnages par le menu, regarde sur desktop et sur mobile. Réponses par AskUserQuestion : taille de l'image à l'écran, netteté, animation, cadre préféré.
+- [x] Fil principal : écrire le résultat dans la spec (17.8, et 17.3 si une valeur change), corriger `cadre` et les tailles par défaut des planches, remonter s'il le faut ; commits dans les deux dépôts.
+- [x] Victor : tag `runa-v1` sur `main`, push du tag.
+- [x] Preuve en vrai, par Victor : pack `Runa` dans sa config avec les cinq adresses du tag ; chaque humeur vue sur Discord, desktop et mobile.
+- [x] Fil principal : cocher ce plan, noter la preuve dans la spec.
 
 ---
 
@@ -305,3 +305,13 @@ Contenu exigé par 17.6 : le déroulé (description, candidats, choix sur planch
 ## Exécution proposée
 
 Sous-agents (`sonnet`) pour les tâches 2, 3, 4, 5, 6, 8 et 9, une relecture (`sonnet`) après chacune. Fil principal pour la préparation et les tâches 1, 7 et 10, qui demandent PixelLab ou l'œil de Victor.
+
+## Exécution
+
+Faite le 2026-12-23, tâche par tâche, avec une relecture après chaque tâche de sous-agent. Écarts au plan :
+
+- La relecture finale (deux relecteurs, sécurité et cohérence) et sa vague de corrections sont passées avant la tâche 10 : le push sur un dépôt public ne s'efface pas.
+- Runa est en cadre 96, choisi par Victor après la sonde ; le plan prévoyait 80 si les gestes y tenaient. `pilote` a été allégé par son ordre d'images pour rester sous 500 000 octets.
+- Les messages de commit du dépôt d'images ne portent pas de lien de session (décision de Victor avant le premier push).
+- Un écart de contrôle de plus que prévu : `<humeur> : absente des réglages`.
+- État final du dépôt d'images : 18 commits sur `main`, 85 tests, tag `runa-v1` sur `1401e5e`. Les défauts connus laissés exprès sont listés dans la spec, 17.8.
