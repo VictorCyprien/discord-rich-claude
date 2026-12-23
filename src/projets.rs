@@ -543,8 +543,27 @@ autorises = [
     }
 
     #[test]
-    fn config_absente_rendue_a_l_octet_pres() {
-        assert_eq!(vide().rendre(), crate::config::CONFIG_PAR_DEFAUT);
+    fn config_absente_rendue_sans_personnage() {
+        assert_eq!(
+            vide().rendre(),
+            "# Configuration de discord-rich-claude.\n\
+             # ID de l'application Discord : Developer Portal > General Information > Application ID.\n\
+             client_id = \"\"\n\
+             inactif_apres_min = 10\n\
+             masquer_apres_min = 60\n\
+             rotation_s = 20\n\
+             \n\
+             [projets]\n\
+             # Refusé par défaut : seuls ces dossiers (chemins complets) affichent leur nom.\n\
+             autorises = []\n"
+        );
+    }
+
+    #[test]
+    fn config_neuve_relue_rendue_a_l_octet_pres() {
+        let tmp = TempDir::new().unwrap();
+        let c = lire_texte(tmp.path(), crate::config::CONFIG_PAR_DEFAUT).unwrap();
+        assert_eq!(c.rendre(), crate::config::CONFIG_PAR_DEFAUT);
     }
 
     #[test]
