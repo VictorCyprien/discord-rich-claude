@@ -784,7 +784,7 @@ Décision de Victor, 2026-12-22 : A. La sonde d'animation la soutient (17.4). C 
 
 ## 18. Amendement du 2026-12-23 : Runa livrée avec l'app
 
-Là où elle diverge des sections précédentes, cette section fait foi. En attente de validation par Victor.
+Là où elle diverge des sections précédentes, cette section fait foi. Validée par Victor le 2026-12-23.
 
 ### 18.1 Intention et périmètre
 
