@@ -436,6 +436,8 @@ impl ConfigSurveillee {
     }
 }
 
+/// Texte de la config neuve, écrit par `install` (spec 18.4). Il ne vaut pas
+/// `Config::default()` : Runa y est active.
 pub const CONFIG_PAR_DEFAUT: &str = concat!(
     "# Configuration de discord-rich-claude.\n",
     "# ID de l'application Discord : Developer Portal > General Information > Application ID.\n",

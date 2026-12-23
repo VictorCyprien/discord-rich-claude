@@ -198,7 +198,8 @@ pub fn lire_id_personnage(id: &str) -> Option<usize> {
 /// Ce que le sous-menu « Personnage » affiche.
 #[derive(Debug, PartialEq, Eq)]
 pub enum LignesPersonnages {
-    /// Les noms des packs, déjà triés, et le personnage actif (`None` : « Aucun »).
+    /// Les noms des packs (ceux du fichier, et le pack livré s'il n'y est pas),
+    /// déjà triés, et le personnage actif (`None` : « Aucun »).
     Liste {
         noms: Vec<String>,
         actif: Option<String>,
@@ -364,11 +365,9 @@ fn remplir_personnages(
             let aucun =
                 CheckMenuItem::with_id(ID_AUCUN_PERSONNAGE, "Aucun", true, actif.is_none(), None);
             sous_menu.append(&aucun).map_err(|_| "menu")?;
-            if !noms.is_empty() {
-                sous_menu
-                    .append(&PredefinedMenuItem::separator())
-                    .map_err(|_| "menu")?;
-            }
+            sous_menu
+                .append(&PredefinedMenuItem::separator())
+                .map_err(|_| "menu")?;
             for (index, nom) in noms.iter().enumerate() {
                 let ligne = CheckMenuItem::with_id(
                     id_personnage(index),

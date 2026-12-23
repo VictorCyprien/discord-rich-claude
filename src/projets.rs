@@ -1,6 +1,6 @@
 //! Configuration éditable : lecture de `config.toml`, opérations sur la liste
 //! blanche des projets et sur les personnages, réécriture complète du fichier.
-//! Voir la spec, sections 15 et 16.
+//! Voir la spec, sections 15, 16 et 18.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
