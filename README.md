@@ -97,7 +97,7 @@ La clé doit désigner un chemin de `autorises` (comparé après résolution) ; 
 
 ## Personnages
 
-Un personnage remplace la grande image de la carte par une image, animée (GIF) ou fixe, qui change avec ce que fait Claude. Aucun n'est fourni avec l'app : tu ajoutes les tiens. Sans personnage, la grande image reste `logo`.
+Un personnage remplace la grande image de la carte par une image, animée (GIF) ou fixe, qui change avec ce que fait Claude. Runa, une mage en pixel art, est livrée avec l'app ; tu peux ajouter les tiens. Sans personnage, la grande image reste `logo`.
 
 ```toml
 personnage = "Chara"
@@ -126,9 +126,19 @@ Le nom d'un pack fait de 1 à 32 caractères, sans caractère de contrôle, sans
 
 L'image doit être en ligne, à une adresse publique : `https://` suivi d'une lettre ou d'un chiffre, sans `@` avant le premier `/`, `?` ou `#` (donc sans identifiant dans l'adresse), 256 caractères au plus, sans espace ni accent. Ce n'est jamais un fichier local : ce sont les serveurs de Discord qui la chargent. Pour obtenir cette adresse, copie celle d'une image déjà en ligne, ou dépose la tienne dans un dépôt public et copie l'adresse directe du fichier (sur GitHub, celle en `raw.githubusercontent.com`). Elle est visible de qui voit la carte. Une adresse morte donne une image cassée, et le daemon ne peut pas le savoir.
 
-Le sous-menu « Personnage » coche le personnage actif. Cliquer un nom le choisit, « Aucun » revient à la carte sans personnage. « Ajouter un personnage… » demande « Nom du personnage : » puis « Adresse de l'image (https://…) : », crée un pack avec la seule clé `defaut` et l'active. Les images des autres humeurs, le renommage et le retrait d'un personnage se font à la main dans `config.toml`. Comme pour les projets, une écriture par le menu efface tes commentaires et les clés inconnues ; les packs sont gardés.
+Le sous-menu « Personnage » coche le personnage actif. Cliquer un nom le choisit, « Aucun » revient à la carte sans personnage. « Ajouter un personnage… » demande « Nom du personnage : » puis « Adresse de l'image (https://…) : », crée un pack avec la seule clé `defaut` et l'active. Le nom `Runa` est pris par le personnage livré : il est refusé (« Ce personnage existe déjà. »). Les images des autres humeurs, le renommage et le retrait d'un personnage se font à la main dans `config.toml`. Comme pour les projets, une écriture par le menu efface tes commentaires et les clés inconnues ; les packs sont gardés.
 
 Une faute dans un pack, même inactif, ou un `personnage` qui ne nomme aucun pack rend la config invalide : la carte disparaît jusqu'à correction, et le menu dit « config.toml invalide ».
+
+**Runa.** Une config créée par `install` l'a pour personnage actif. `install` ne modifie pas une config qui existait déjà : clique « Runa » dans le sous-menu « Personnage », qui écrit son pack dans `config.toml` et l'active. Si ton fichier a déjà un pack nommé exactement `Runa`, c'est lui qui sert. Pour t'en passer, choisis « Aucun » : son bloc reste dans le fichier.
+
+Ses images viennent du dépôt public [`pixel-gifs`](https://github.com/VictorCyprien/pixel-gifs), sous licence CC BY 4.0. Leurs adresses visent un tag (`runa-v1`) et leur contenu ne change plus. Une image corrigée sortira sous un nouveau tag, avec une nouvelle version de l'app, mais ta config garde ses adresses. Pour suivre le nouveau modèle après la mise à jour de l'app, dans cet ordre :
+
+1. choisis « Aucun » ;
+2. retire à la main le bloc `[personnages."Runa"]` de `config.toml` ;
+3. clique « Runa ».
+
+L'ordre compte : `personnage = "Runa"` sans son bloc rend la config invalide.
 
 Le badge `logo` ne paraît que si un asset nommé `logo` existe dans ton application Discord (Developer Portal, voir [Installation](#installation)). Sinon Discord l'ignore sans erreur.
 
